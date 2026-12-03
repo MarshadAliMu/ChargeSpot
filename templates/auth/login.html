@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Log In{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Log In</h1>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>E-mail
+      <input type="email" name="email" value="{{ email }}" required autofocus>
+    </label>
+    <label>Password
+      <input type="password" name="password" required>
+    </label>
+    <button class="btn">Log In</button>
+  </form>
+  <p class="muted">New driver? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+</section>
+{% endblock %}

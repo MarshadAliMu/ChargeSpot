@@ -1,0 +1,81 @@
+"""ChargeSpot entry point. Run with: python app.py"""
+import os
+import secrets
+
+from flask import Flask, abort, redirect, render_template, request, session, url_for
+
+import admin
+import auth
+import driver
+import reservations
+from models import db
+from seed import seed_if_empty
+
+
+def load_secret_key(folder):
+    """Create a random secret key once and keep it in the instance folder."""
+    path = os.path.join(folder, "secret.key")
+    if not os.path.exists(path):
+        with open(path, "w") as file:
+            file.write(secrets.token_hex(32))
+    with open(path) as file:
+        return file.read()
+
+
+def csrf_token():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_hex(16)
+    return session["csrf"]
+
+
+def create_app(config=None):
+    app = Flask(__name__)
+    os.makedirs(app.instance_path, exist_ok=True)
+    app.config.update(
+        SQLALCHEMY_DATABASE_URI="sqlite:///chargespot.db",
+        SESSION_COOKIE_SAMESITE="Lax",
+        CSRF_ENABLED=True,
+        ADMIN_TIMEOUT_MINUTES=15,     # A13: session expires after inactivity
+        DRIVER_TIMEOUT_MINUTES=60,
+        MAX_LOGIN_ATTEMPTS=5,         # A13: temporary lock-out
+        LOCKOUT_MINUTES=15,
+    )
+    app.config.update(config or {})
+    if not app.config.get("SECRET_KEY"):
+        app.config["SECRET_KEY"] = load_secret_key(app.instance_path)
+
+    db.init_app(app)
+    app.register_blueprint(auth.bp)
+    app.register_blueprint(driver.bp)
+    app.register_blueprint(reservations.bp)
+    app.register_blueprint(admin.bp)
+
+    app.jinja_env.globals["csrf_token"] = csrf_token
+
+    @app.before_request
+    def check_csrf():
+        if request.method == "POST" and app.config["CSRF_ENABLED"]:
+            sent = request.form.get("csrf_token", "")
+            if not secrets.compare_digest(sent.encode(), session.get("csrf", "-").encode()):
+                abort(400, "The form has expired. Please go back, refresh the page and try again.")
+
+    @app.route("/")
+    def index():
+        return redirect(url_for(auth.home_endpoint()))
+
+    @app.errorhandler(400)
+    @app.errorhandler(403)
+    @app.errorhandler(404)
+    def show_error(error):
+        titles = {400: "Invalid Request", 403: "Access Denied", 404: "Page Not Found"}
+        return render_template("error.html", title=titles[error.code],
+                               message=error.description), error.code
+
+    with app.app_context():
+        db.create_all()
+        seed_if_empty()
+    return app
+
+
+if __name__ == "__main__":
+    create_app().run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)))

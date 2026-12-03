@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Verification{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Second Verification Step</h1>
+  <p>Enter the 6-digit code sent to <strong>{{ email }}</strong>.</p>
+  <div class="demo">Simulated e-mail (demo only). Your code is <strong id="demo-code">{{ demo_code }}</strong></div>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Verification code
+      <input type="text" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required autofocus>
+    </label>
+    <button class="btn">Verify</button>
+  </form>
+  <p class="muted"><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+</section>
+{% endblock %}

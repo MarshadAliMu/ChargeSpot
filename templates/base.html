@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ChargeSpot{% endblock %} · ChargeSpot</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+{% set is_admin = g.user and g.user.userType == 'SystemAdmin' %}
+<body class="{{ 'admin' if is_admin else 'driver' }}">
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">⚡ ChargeSpot</a>
+    {% if g.user %}
+      <div class="who">
+        <span>{{ g.user.name }}{% if is_admin %} · {{ g.user.role.name }}{% endif %}</span>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn small light">Log out</button>
+        </form>
+      </div>
+    {% endif %}
+  </header>
+
+  {% if g.user %}
+  <nav class="menu">
+    {% if is_admin %}
+      <a href="{{ url_for('admin.dashboard') }}" class="{{ 'active' if request.endpoint == 'admin.dashboard' }}">Dashboard</a>
+      {% for key, section in admin_sections.items() %}
+        <a href="{{ url_for('admin.' + key) }}" class="{{ 'active' if request.endpoint == 'admin.' + key }}">{{ section[0] }}</a>
+      {% endfor %}
+    {% else %}
+      <a href="{{ url_for('driver.home') }}" class="{{ 'active' if request.blueprint == 'driver' }}">Home</a>
+      <a href="{{ url_for('reservations.index') }}" class="{{ 'active' if request.blueprint == 'reservations' }}">My Reservations</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+
+  <main>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="flash {{ category }}" role="alert">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

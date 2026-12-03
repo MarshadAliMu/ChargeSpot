@@ -1,0 +1,56 @@
+:root { --blue: #1f4e79; --green: #2e8b57; --red: #b3261e; --bg: #f2f5f8; --line: #d8dee6; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, "Segoe UI", Arial, sans-serif; background: var(--bg); color: #1c2530; }
+a { color: var(--blue); }
+h1 { font-size: 1.4rem; margin: 0 0 16px; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; }
+
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+          flex-wrap: wrap; padding: 12px 16px; background: var(--blue); color: #fff; }
+.brand { color: #fff; font-weight: 700; font-size: 1.2rem; text-decoration: none; }
+.who { display: flex; align-items: center; gap: 10px; font-size: .9rem; }
+.who form { margin: 0; }
+
+.menu { display: flex; gap: 4px; background: #fff; border-bottom: 1px solid var(--line); padding: 0 8px; }
+.menu a { padding: 12px; text-decoration: none; border-bottom: 3px solid transparent; }
+.menu a.active { border-color: var(--blue); font-weight: 600; }
+
+main { padding: 16px; margin: 0 auto; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+.narrow { max-width: 420px; margin: 20px auto; }
+.muted { color: #5f6b7a; font-size: .9rem; }
+
+label { display: block; margin-bottom: 12px; font-weight: 600; font-size: .9rem; }
+input, select { display: block; width: 100%; margin-top: 4px; padding: 11px;
+                border: 1px solid var(--line); border-radius: 8px; font-size: 1rem; }
+.btn { display: inline-block; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: var(--blue);
+       color: #fff; font-size: 1rem; text-align: center; text-decoration: none; cursor: pointer; }
+.btn.small { width: auto; padding: 6px 12px; font-size: .85rem; }
+.btn.light { background: #fff; color: var(--blue); }
+
+.flash { padding: 12px; border-radius: 8px; margin: 0 auto 14px; max-width: 640px; }
+.flash.error { background: #fdeceb; color: var(--red); }
+.flash.success { background: #e8f5ee; color: #1d6a40; }
+.field-error { color: var(--red); font-size: .85rem; margin: -6px 0 12px; }
+.demo { background: #fff6dd; border: 1px dashed #c99a1d; padding: 10px; border-radius: 8px; margin-bottom: 14px; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+.stat { display: flex; flex-direction: column; margin: 0 0 14px; }
+.number { font-size: 2rem; font-weight: 700; color: var(--blue); }
+
+/* Driver pages: designed for phones first */
+body.driver main { max-width: 640px; }
+body.driver .menu { justify-content: center; }
+
+/* Admin dashboard: designed for computers (side menu) */
+body.admin { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: auto 1fr; min-height: 100vh; }
+body.admin .topbar { grid-column: 1 / -1; }
+body.admin .menu { flex-direction: column; border-right: 1px solid var(--line); padding: 8px; }
+body.admin .menu a { border-bottom: 0; border-radius: 8px; }
+body.admin .menu a.active { background: #e4edf5; }
+body.admin main { width: 100%; max-width: 1100px; margin: 0; padding: 24px; }
+
+@media (max-width: 700px) {
+  body.admin { display: block; }
+  body.admin .menu { flex-direction: row; flex-wrap: wrap; border-right: 0; }
+}

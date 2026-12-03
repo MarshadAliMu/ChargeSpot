@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1>Welcome, {{ g.user.name }}</h1>
+<section class="card">
+  <h2>My Profile</h2>
+  <p>{{ g.user.email }}<br>{{ g.user.phone }}</p>
+</section>
+<section class="card">
+  <h2>My Vehicle</h2>
+  {% if g.user.vehicle %}
+    <p>Plate {{ g.user.vehicle.plateNumber }}<br>
+      {{ g.user.vehicle.batteryCapacityKWh }} kWh · {{ g.user.vehicle.connectorType.label }}</p>
+  {% else %}
+    <p class="muted">No vehicle saved yet.</p>
+  {% endif %}
+</section>
+<section class="card">
+  <h2>Payment Methods</h2>
+  {% for method in g.user.paymentMethods if method.status.name == 'ACTIVE' %}
+    <p>{{ method.type }} ending in {{ method.lastFour }}</p>
+  {% else %}
+    <p class="muted">No payment method saved yet.</p>
+  {% endfor %}
+</section>
+<p class="muted">Station search and editing your data will be added in the next stage.</p>
+{% endblock %}

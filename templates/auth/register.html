@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Create Account{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Create a Driver Account</h1>
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for field, text, type in [('name', 'Full name', 'text'), ('email', 'E-mail', 'email'),
+                                 ('phone', 'Phone number', 'tel'), ('password', 'Password', 'password'),
+                                 ('confirm', 'Confirm password', 'password')] %}
+      <label>{{ text }}
+        <input type="{{ type }}" name="{{ field }}" value="{{ form[field] if type != 'password' else '' }}" required>
+      </label>
+      {% if errors[field] %}<p class="field-error">{{ errors[field] }}</p>{% endif %}
+    {% endfor %}
+    <button class="btn">Create Account</button>
+  </form>
+  <p class="muted">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+</section>
+{% endblock %}
