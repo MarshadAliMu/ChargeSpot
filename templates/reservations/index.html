@@ -1,13 +1,14 @@
 {% extends "base.html" %}
+{% from "macros.html" import reservation_card %}
 {% block title %}My Reservations{% endblock %}
 {% block content %}
 <h1>My Reservations</h1>
-{% for item in reservations %}
-  <section class="card">
-    <strong>{{ item.charger.station.name }}</strong><br>
-    {{ item.startTime.strftime('%d %b %Y, %H:%M') }} · {{ item.status.label }}
-  </section>
-{% else %}
-  <section class="card"><p class="muted">You have no reservations yet. Booking will be added in the next stage.</p></section>
+{% for item in active %}{{ reservation_card(item) }}{% else %}
+  <section class="card"><p class="muted">You have no active reservations.</p>
+    <a class="btn" href="{{ url_for('driver.stations') }}">Find a Station</a></section>
 {% endfor %}
+{% if past %}
+  <h2>Past</h2>
+  {% for item in past %}{{ reservation_card(item) }}{% endfor %}
+{% endif %}
 {% endblock %}

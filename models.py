@@ -5,10 +5,22 @@ from datetime import datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import update
 from sqlalchemy.types import Integer, TypeDecorator
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import config
+from adapters import MapsAdapter, NotificationAdapter, PaymentGatewayAdapter
+
 db = SQLAlchemy()
+
+
+class DomainError(Exception):
+    """A business rule was broken. The message is shown to the user."""
+
+
+def cents(value):
+    return Decimal(value).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
 # ---------- Column helpers ----------
@@ -165,6 +177,36 @@ class Driver(User):
 
     __mapper_args__ = {"polymorphic_identity": "Driver"}
 
+    @property
+    def activeMethods(self):
+        return [m for m in self.paymentMethods if m.status == PaymentMethodStatus.ACTIVE]
+
+    def searchStations(self, latitude, longitude, connectorType=None, maxPrice=None,
+                       maxDistance=None, availableOnly=False):
+        """UC-05: list of (station, distance, matching chargers), nearest first."""
+        results = []
+        for station in ChargingStation.query.filter_by(status=StationStatus.ACTIVE):
+            chargers = [c for c in station.chargers
+                        if c.status != ChargerStatus.OUT_OF_SERVICE
+                        and (connectorType is None or c.connectorType == connectorType)
+                        and (maxPrice is None or c.pricePerKWh <= maxPrice)
+                        and (not availableOnly or c.status == ChargerStatus.AVAILABLE)]
+            distance = MapsAdapter.distance_km(latitude, longitude,
+                                               station.latitude, station.longitude)
+            if chargers and (maxDistance is None or distance <= maxDistance):
+                results.append((station, distance, chargers))
+        return sorted(results, key=lambda item: item[1])
+
+    def reserveCharger(self, chargerId, startTime, minutes):
+        reservation = Reservation(driverId=self.userId, chargerId=chargerId, startTime=startTime,
+                                  estimatedDuration=timedelta(minutes=minutes),
+                                  gracePeriodMinutes=config.GRACE_MINUTES)
+        reservation.confirm()
+        return reservation
+
+    def checkIn(self, reservation):
+        return ChargingSession.start(reservation)
+
 
 class Role(db.Model):
     __tablename__ = "Role"
@@ -203,6 +245,11 @@ class Vehicle(db.Model):
 
     driver = db.relationship("Driver", back_populates="vehicle")
 
+    def updateDetails(self, plateNumber, batteryCapacityKWh, connectorType):
+        self.plateNumber = plateNumber
+        self.batteryCapacityKWh = batteryCapacityKWh
+        self.connectorType = connectorType
+
 
 class PaymentMethod(db.Model):
     __tablename__ = "PaymentMethod"
@@ -215,6 +262,16 @@ class PaymentMethod(db.Model):
     status = db.Column(db.Enum(PaymentMethodStatus), nullable=False, default=PaymentMethodStatus.ACTIVE)
 
     driver = db.relationship("Driver", back_populates="paymentMethods")
+
+    def manage(self, type=None, cardNumber=None, remove=False):
+        """Add, edit or delete a saved payment method (only the gateway token is kept)."""
+        if remove:
+            self.status = PaymentMethodStatus.REMOVED
+            return
+        if type:
+            self.type = type
+        if cardNumber:
+            self.gatewayToken, self.lastFour = PaymentGatewayAdapter.tokenize(cardNumber)
 
 
 # ---------- Infrastructure ----------
@@ -249,6 +306,67 @@ class Charger(db.Model):
     reservations = db.relationship("Reservation", back_populates="charger")
     sensorReadings = db.relationship("SensorReading", back_populates="charger")
     issues = db.relationship("ChargerIssue", back_populates="charger")
+
+    @property
+    def shortId(self):
+        return self.chargerId[:8].upper()
+
+    def conflicts(self, start, end, excludeId=None):
+        """UC-07: reservations that overlap the window [start, end)."""
+        active = Reservation.query.filter(
+            Reservation.chargerId == self.chargerId,
+            Reservation.status.in_([ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN]))
+        return [r for r in active
+                if r.reservationId != excludeId and r.startTime < end and start < r.endTime]
+
+    def activeSession(self):
+        return (ChargingSession.query.join(Reservation)
+                .filter(Reservation.chargerId == self.chargerId,
+                        ChargingSession.status == SessionStatus.CHARGING).first())
+
+    def unavailableReason(self, start, end, vehicle, excludeId=None):
+        """Why this charger cannot be booked for the window, or None if it can."""
+        if self.station.status != StationStatus.ACTIVE:
+            return "This station is not active."
+        if self.status in (ChargerStatus.OUT_OF_SERVICE, ChargerStatus.UNKNOWN):
+            return f"This charger is currently {self.status.label}."
+        if vehicle and self.connectorType != vehicle.connectorType:
+            return (f"This charger has a {self.connectorType.label} connector, but your vehicle "
+                    f"needs {vehicle.connectorType.label}.")
+        if self.status == ChargerStatus.OCCUPIED and start < datetime.now() + timedelta(minutes=15):
+            return "This charger is not available at the selected time (it is occupied now)."
+        if self.conflicts(start, end, excludeId):
+            return "This charger is not available at the selected time."
+        return None
+
+    def nextFreeTimes(self, start, duration, excludeId=None, count=3):
+        """Suggest later start times on this charger (Table 6, extension 4a)."""
+        later = self.conflicts(start, start + timedelta(days=2), excludeId)
+        candidates = sorted({r.endTime for r in later} | {start + timedelta(minutes=15)})
+        free = []
+        for time in candidates:
+            if time.second or time.microsecond:
+                time = time.replace(second=0, microsecond=0) + timedelta(minutes=1)
+            if not self.conflicts(time, time + duration, excludeId) and time not in free:
+                free.append(time)
+        return free[:count]
+
+    def estimateCost(self, minutes, vehicle):
+        energy = min(Decimal(config.POWER_KW[self.powerType.value] * minutes) / 60,
+                     vehicle.batteryCapacityKWh)
+        return cents(energy * self.pricePerKWh) + config.SERVICE_CHARGE
+
+    def refreshStatus(self):
+        """Keep Available / Reserved / Occupied in step with reservations and sessions."""
+        if self.status in (ChargerStatus.OUT_OF_SERVICE, ChargerStatus.UNKNOWN):
+            return
+        if self.activeSession():
+            self.status = ChargerStatus.OCCUPIED
+        elif self.status in (ChargerStatus.AVAILABLE, ChargerStatus.RESERVED):
+            now = datetime.now()
+            reserved = any(r.status == ReservationStatus.CONFIRMED
+                           for r in self.conflicts(now, now + timedelta(seconds=1)))
+            self.status = ChargerStatus.RESERVED if reserved else ChargerStatus.AVAILABLE
 
 
 class SensorReading(db.Model):
@@ -302,6 +420,98 @@ class Reservation(db.Model):
     def checkInDeadline(self):
         return self.startTime + timedelta(minutes=self.gracePeriodMinutes)
 
+    @property
+    def canChange(self):
+        """D6: only before the reserved window begins."""
+        return self.status == ReservationStatus.CONFIRMED and datetime.now() < self.startTime
+
+    @property
+    def canCheckIn(self):
+        """D8: from the start time until the end of the grace period."""
+        return (self.status == ReservationStatus.CONFIRMED
+                and self.startTime <= datetime.now() <= self.checkInDeadline)
+
+    @staticmethod
+    def check(driver, charger, start, minutes, excludeId=None):
+        """Raise DomainError if the driver may not book this charger at this time."""
+        now = datetime.now()
+        if minutes not in config.DURATIONS:
+            raise DomainError("Choose a valid duration from the list.")
+        if start < now - timedelta(minutes=config.PAST_TOLERANCE_MINUTES):
+            raise DomainError("The start time is in the past. Please enter a future time.")
+        if start > now + timedelta(days=config.MAX_DAYS_AHEAD):
+            raise DomainError(f"You can book at most {config.MAX_DAYS_AHEAD} days ahead.")
+        if driver.vehicle is None:
+            raise DomainError("Save your vehicle information before reserving.")
+        if not driver.activeMethods:
+            raise DomainError("Add a payment method before reserving.")
+        end = start + timedelta(minutes=minutes)
+        reason = charger.unavailableReason(start, end, driver.vehicle, excludeId)
+        if reason:
+            raise DomainError(reason)
+        for other in driver.reservations:
+            if (other.reservationId != excludeId and other.startTime < end and start < other.endTime
+                    and other.status in (ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN)):
+                raise DomainError("You already have another reservation at this time.")
+
+    def confirm(self):
+        """Save a new reservation. The check and the save happen in one locked transaction."""
+        self._saveIfFree(self.chargerId, self.startTime, self.estimatedDuration)
+
+    def modify(self, startTime, minutes, chargerId=None):
+        self._saveIfFree(chargerId or self.chargerId, startTime, timedelta(minutes=minutes),
+                         existingId=self.reservationId)
+
+    def _saveIfFree(self, chargerId, start, duration, existingId=None):
+        driverId = self.driverId
+        db.session.rollback()  # start a fresh transaction
+        try:
+            # Writing first locks the database, so two drivers cannot pass the check together.
+            lock_charger(chargerId)
+            if existingId and not self.canChange:
+                raise DomainError("This reservation can no longer be changed.")
+            charger = db.session.get(Charger, chargerId)
+            Reservation.check(db.session.get(Driver, driverId), charger, start,
+                              int(duration.total_seconds() // 60), existingId)
+            old_charger = self.charger if existingId else None
+            self.charger, self.startTime, self.estimatedDuration = charger, start, duration
+            self.driverId = driverId
+            db.session.add(self)
+            db.session.flush()
+            for item in {charger, old_charger or charger}:
+                item.refreshStatus()
+            confirmation = DigitalConfirmation.generate(self, ConfirmationType.BOOKING)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+        confirmation.send()
+
+    def _close(self, newStatus, channel):
+        """Move a Confirmed reservation to a canceled status (only once)."""
+        changed = db.session.execute(
+            update(Reservation)
+            .where(Reservation.reservationId == self.reservationId,
+                   Reservation.status == ReservationStatus.CONFIRMED)
+            .values(status=newStatus)).rowcount
+        if not changed:
+            return False
+        self.charger.refreshStatus()
+        confirmation = DigitalConfirmation.generate(self, ConfirmationType.CANCELLATION, channel=channel)
+        db.session.commit()
+        confirmation.send()
+        return True
+
+    def cancel(self):
+        if not self.canChange or not self._close(ReservationStatus.CANCELED_BY_DRIVER, "In-App"):
+            raise DomainError("A reservation can only be canceled before its start time.")
+
+    def releaseNoShow(self):
+        """UC-09: cancel automatically when the grace period has passed."""
+        if self.status != ReservationStatus.CONFIRMED or datetime.now() <= self.checkInDeadline:
+            return False
+        return self._close(ReservationStatus.CANCELED_NO_SHOW, "E-mail")
+
 
 class ChargingSession(db.Model):
     __tablename__ = "ChargingSession"
@@ -316,6 +526,72 @@ class ChargingSession(db.Model):
 
     reservation = db.relationship("Reservation", back_populates="session")
     payment = db.relationship("Payment", back_populates="session", uselist=False)
+
+    @classmethod
+    def start(cls, reservation):
+        """UC-10: check in and start charging."""
+        db.session.rollback()
+        try:
+            lock_charger(reservation.chargerId)
+            if not reservation.canCheckIn:
+                raise DomainError(
+                    f"Check-in is open from {reservation.startTime:%H:%M} to "
+                    f"{reservation.checkInDeadline:%H:%M} on {reservation.startTime:%d %b}.")
+            charger = reservation.charger
+            if charger.status in (ChargerStatus.OUT_OF_SERVICE, ChargerStatus.UNKNOWN):
+                raise DomainError(f"This charger is currently {charger.status.label}.")
+            if charger.status == ChargerStatus.OCCUPIED:
+                raise DomainError("The charger is still occupied. Please wait a moment and try again.")
+            reservation.status = ReservationStatus.CHECKED_IN
+            session = cls(reservation=reservation, checkInTime=datetime.now())
+            db.session.add(session)
+            charger.status = ChargerStatus.OCCUPIED
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+        return session
+
+    def progress(self):
+        """Simulated meter: (energy delivered so far, energy needed to fill the battery)."""
+        battery = self.reservation.driver.vehicle.batteryCapacityKWh
+        needed = cents(battery * (1 - config.START_BATTERY_LEVEL))
+        seconds = Decimal(str((datetime.now() - self.checkInTime).total_seconds()))
+        power = config.POWER_KW[self.reservation.charger.powerType.value]
+        energy = cents(seconds * config.SIM_MINUTES_PER_SECOND * power / 60)
+        return min(energy, needed), needed
+
+    def complete(self):
+        """End the session (battery full, disconnected or booked time over)."""
+        energy, _ = self.progress()
+        changed = db.session.execute(
+            update(ChargingSession)
+            .where(ChargingSession.sessionId == self.sessionId,
+                   ChargingSession.status == SessionStatus.CHARGING)
+            .values(status=SessionStatus.COMPLETED)).rowcount
+        if not changed:
+            return
+        self.endTime = datetime.now()
+        self.energyDeliveredKWh = energy
+        self.calculateCost()
+        self.reservation.status = ReservationStatus.COMPLETED
+        charger = self.reservation.charger
+        if charger.status == ChargerStatus.OCCUPIED:
+            charger.status = ChargerStatus.AVAILABLE
+        db.session.flush()
+        charger.refreshStatus()
+        db.session.commit()
+
+    def autoComplete(self):
+        energy, needed = self.progress()
+        if energy >= needed or datetime.now() >= self.reservation.endTime:
+            self.complete()
+
+    def calculateCost(self):
+        """Total = kWh x price per kWh (base fee) + service charge."""
+        base = cents(self.energyDeliveredKWh * self.reservation.charger.pricePerKWh)
+        self.totalCost = base + config.SERVICE_CHARGE
+        return base, config.SERVICE_CHARGE
 
 
 class Payment(db.Model):
@@ -333,6 +609,28 @@ class Payment(db.Model):
     session = db.relationship("ChargingSession", back_populates="payment")
     paymentMethod = db.relationship("PaymentMethod")
 
+    def process(self):
+        """UC-11: charge the saved method through the gateway. Returns True on success."""
+        if self.status == PaymentStatus.PAID:
+            raise DomainError("This session is already paid.")
+        ok, reference = PaymentGatewayAdapter.charge(self.paymentMethod.gatewayToken,
+                                                     self.totalAmount)
+        self.transactionReference = reference
+        if not ok:
+            self.markFailed()
+            return False
+        self.status = PaymentStatus.PAID
+        db.session.flush()
+        confirmation = DigitalConfirmation.generate(self.session.reservation,
+                                                    ConfirmationType.PAYMENT, payment=self)
+        db.session.commit()
+        confirmation.send()
+        return True
+
+    def markFailed(self):
+        self.status = PaymentStatus.FAILED
+        db.session.commit()
+
 
 class DigitalConfirmation(db.Model):
     __tablename__ = "DigitalConfirmation"
@@ -346,6 +644,17 @@ class DigitalConfirmation(db.Model):
 
     reservation = db.relationship("Reservation", back_populates="confirmations")
     payment = db.relationship("Payment")
+
+    @classmethod
+    def generate(cls, reservation, type, payment=None, channel="In-App"):
+        confirmation = cls(reservation=reservation, type=type, payment=payment,
+                           deliveryChannel=channel)
+        db.session.add(confirmation)
+        return confirmation
+
+    def send(self):
+        NotificationAdapter.send(self.reservation.driver.email, self.deliveryChannel,
+                                 f"{self.type.label} confirmation")
 
 
 # ---------- Administration ----------
@@ -383,3 +692,9 @@ class BackupRecord(db.Model):
     createdAt = db.Column(db.DateTime, nullable=False, default=datetime.now)
     status = db.Column(db.Enum(BackupStatus), nullable=False)
     storageLocation = db.Column(db.String(255), nullable=False)
+
+
+def lock_charger(chargerId):
+    """A no-change UPDATE: SQLite then holds the write lock until commit or rollback."""
+    db.session.execute(update(Charger).where(Charger.chargerId == chargerId)
+                       .values(status=Charger.status))

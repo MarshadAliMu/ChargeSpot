@@ -3,11 +3,14 @@ import os
 import secrets
 
 from flask import Flask, abort, redirect, render_template, request, session, url_for
+from markupsafe import Markup
 
 import admin
 import auth
+import config as rules
 import driver
 import reservations
+import scheduler
 from models import db
 from seed import seed_if_empty
 
@@ -28,6 +31,10 @@ def csrf_token():
     return session["csrf"]
 
 
+def csrf_field():
+    return Markup(f'<input type="hidden" name="csrf_token" value="{csrf_token()}">')
+
+
 def create_app(config=None):
     app = Flask(__name__)
     os.makedirs(app.instance_path, exist_ok=True)
@@ -39,6 +46,7 @@ def create_app(config=None):
         DRIVER_TIMEOUT_MINUTES=60,
         MAX_LOGIN_ATTEMPTS=5,         # A13: temporary lock-out
         LOCKOUT_MINUTES=15,
+        DEMO_TOOLS=True,              # buttons that help to demonstrate time-based rules
     )
     app.config.update(config or {})
     if not app.config.get("SECRET_KEY"):
@@ -50,7 +58,12 @@ def create_app(config=None):
     app.register_blueprint(reservations.bp)
     app.register_blueprint(admin.bp)
 
-    app.jinja_env.globals["csrf_token"] = csrf_token
+    app.jinja_env.globals.update(csrf_token=csrf_token, csrf_field=csrf_field,
+                                 currency=rules.CURRENCY)
+    app.jinja_env.filters.update(
+        money=lambda value: f"{value:.2f} {rules.CURRENCY}",
+        dt=lambda value: value.strftime("%d %b %Y, %H:%M"),
+        minutes=lambda value: f"{int(value.total_seconds() // 60)} min")
 
     @app.before_request
     def check_csrf():
@@ -58,6 +71,12 @@ def create_app(config=None):
             sent = request.form.get("csrf_token", "")
             if not secrets.compare_digest(sent.encode(), session.get("csrf", "-").encode()):
                 abort(400, "The form has expired. Please go back, refresh the page and try again.")
+
+    @app.before_request
+    def apply_time_rules():
+        # Apply no-show and session rules before showing any page that depends on them
+        if request.blueprint in ("driver", "reservations", "admin"):
+            scheduler.run_jobs()
 
     @app.route("/")
     def index():
@@ -78,4 +97,6 @@ def create_app(config=None):
 
 
 if __name__ == "__main__":
-    create_app().run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)))
+    application = create_app()
+    scheduler.start(application)
+    application.run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)))

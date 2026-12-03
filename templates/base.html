@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}ChargeSpot{% endblock %} · ChargeSpot</title>
+  {% block head %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 {% set is_admin = g.user and g.user.userType == 'SystemAdmin' %}
@@ -29,8 +30,11 @@
         <a href="{{ url_for('admin.' + key) }}" class="{{ 'active' if request.endpoint == 'admin.' + key }}">{{ section[0] }}</a>
       {% endfor %}
     {% else %}
-      <a href="{{ url_for('driver.home') }}" class="{{ 'active' if request.blueprint == 'driver' }}">Home</a>
-      <a href="{{ url_for('reservations.index') }}" class="{{ 'active' if request.blueprint == 'reservations' }}">My Reservations</a>
+      {% set page = request.endpoint or '' %}
+      <a href="{{ url_for('driver.home') }}" class="{{ 'active' if page in ('driver.home', 'driver.profile', 'driver.vehicle', 'driver.payments') }}">Home</a>
+      <a href="{{ url_for('driver.stations') }}" class="{{ 'active' if page.startswith('driver.station') }}">Stations</a>
+      <a href="{{ url_for('reservations.index') }}" class="{{ 'active' if request.blueprint == 'reservations' }}">Reservations</a>
+      <a href="{{ url_for('driver.history') }}" class="{{ 'active' if page in ('driver.history', 'driver.confirmation') }}">History</a>
     {% endif %}
   </nav>
   {% endif %}

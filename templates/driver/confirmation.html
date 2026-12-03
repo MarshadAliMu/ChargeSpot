@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Confirmation{% endblock %}
+{% block content %}
+{% set r = item.reservation %}
+<h1>{{ item.type.label }} Confirmation</h1>
+<section class="card">
+  <dl>
+    <dt>Confirmation number</dt><dd>{{ item.confirmationId[:8] | upper }}</dd>
+    <dt>Station</dt><dd>{{ r.charger.station.name }}</dd>
+    <dt>Charger ID</dt><dd>{{ r.charger.shortId }}</dd>
+    <dt>Date and start time</dt><dd>{{ r.startTime | dt }}</dd>
+    <dt>Duration</dt><dd>{{ r.estimatedDuration | minutes }}</dd>
+    {% if item.payment %}
+      <dt>Energy used</dt><dd>{{ item.payment.session.energyDeliveredKWh }} kWh</dd>
+      <dt>Base fee</dt><dd>{{ item.payment.baseAmount | money }}</dd>
+      <dt>Service charge</dt><dd>{{ item.payment.serviceCharge | money }}</dd>
+      <dt>Amount charged</dt><dd><strong>{{ item.payment.totalAmount | money }}</strong></dd>
+      <dt>Transaction reference</dt><dd>{{ item.payment.transactionReference }}</dd>
+    {% endif %}
+    {% if item.type.name == 'CANCELLATION' %}<dt>Reason</dt><dd>{{ r.status.label }}</dd>{% endif %}
+  </dl>
+  <p class="muted">Generated {{ item.generatedAt | dt }} · sent by {{ item.deliveryChannel }} (simulated)</p>
+</section>
+{% endblock %}

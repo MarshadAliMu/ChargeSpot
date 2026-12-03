@@ -1,12 +1,214 @@
-"""Driver pages. Search, vehicle, payment methods and history are added in stage 2."""
-from flask import Blueprint, render_template
+"""Driver pages: profile (UC-02), vehicle (UC-03), payment methods (UC-04),
+station search (UC-05), history (UC-13) and confirmations (UC-12)."""
+import re
+from decimal import Decimal, InvalidOperation
 
-from auth import driver_required
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+
+from adapters import LOCATIONS, MapsAdapter
+from auth import EMAIL_PATTERN, PHONE_PATTERN, driver_required
+from models import (db, ChargingStation, ConnectorType, DigitalConfirmation, PaymentMethod,
+                    PaymentStatus, Reservation, ReservationStatus, SessionStatus,
+                    StationStatus, User, Vehicle, ChargerStatus)
 
 bp = Blueprint("driver", __name__, url_prefix="/driver")
+
+CARD_TYPES = ["Mada", "Visa", "Mastercard"]
+ACTIVE_STATUSES = (ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN)
+
+
+def positive_number(text, name, errors):
+    """A15: reject text and negative values with a clear message."""
+    try:
+        value = Decimal(text)
+        if value.is_finite() and value >= 0:
+            return value
+    except InvalidOperation:
+        pass
+    errors[name] = "Enter a number that is zero or more."
+    return None
 
 
 @bp.route("/")
 @driver_required
 def home():
-    return render_template("driver/home.html")
+    upcoming = sorted((r for r in g.user.reservations if r.status in ACTIVE_STATUSES),
+                      key=lambda r: r.startTime)
+    unpaid = [r for r in g.user.reservations
+              if r.session and r.session.status == SessionStatus.COMPLETED
+              and (not r.session.payment or r.session.payment.status != PaymentStatus.PAID)]
+    return render_template("driver/home.html", upcoming=upcoming, unpaid=unpaid)
+
+
+# ---------- UC-02 profile ----------
+@bp.route("/profile", methods=["GET", "POST"])
+@driver_required
+def profile():
+    user = g.user
+    form = {f: request.form.get(f, getattr(user, f)).strip() for f in ("name", "email", "phone")}
+    form["email"] = form["email"].lower()
+    errors = {}
+    if request.method == "POST":
+        current = request.form.get("current", "")
+        new = request.form.get("password", "")
+        if len(form["name"]) < 2:
+            errors["name"] = "Enter your full name (at least 2 characters)."
+        if not EMAIL_PATTERN.match(form["email"]):
+            errors["email"] = "Enter a valid e-mail address."
+        elif User.query.filter(User.email == form["email"], User.userId != user.userId).first():
+            errors["email"] = "Another account already uses this e-mail."
+        if not PHONE_PATTERN.match(form["phone"]):
+            errors["phone"] = "Enter a phone number of 9 to 15 digits."
+        if new and len(new) < 8:
+            errors["password"] = "The new password must be at least 8 characters."
+        elif new and not user.login(current):
+            errors["current"] = "The current password is not correct."
+        if not errors:
+            user.updateProfile(form["name"], form["email"], form["phone"])
+            if new:
+                user.setPassword(new)
+            db.session.commit()
+            flash("Your profile was updated.", "success")
+            return redirect(url_for("driver.profile"))
+    return render_template("driver/profile.html", form=form, errors=errors)
+
+
+# ---------- UC-03 vehicle ----------
+@bp.route("/vehicle", methods=["GET", "POST"])
+@driver_required
+def vehicle():
+    car = g.user.vehicle
+    form = {"plate": car.plateNumber if car else "",
+            "battery": f"{car.batteryCapacityKWh:g}" if car else "",
+            "connector": car.connectorType.name if car else ""}
+    errors = {}
+    if request.method == "POST":
+        form = {f: request.form.get(f, "").strip() for f in form}
+        plate = " ".join(form["plate"].upper().split())
+        if not re.fullmatch(r"[A-Z0-9؀-ۿ ]{2,12}", plate):
+            errors["plate"] = "Enter the plate number (2 to 12 letters and digits)."
+        else:
+            other = Vehicle.query.filter_by(plateNumber=plate).first()
+            if other and other.driverId != g.user.userId:
+                errors["plate"] = "This plate number is already registered."
+        battery = positive_number(form["battery"], "battery", errors)
+        if battery is not None and not 1 <= battery <= 300:
+            errors["battery"] = "The battery capacity must be between 1 and 300 kWh."
+        if form["connector"] not in ConnectorType.__members__:
+            errors["connector"] = "Select a connector type."
+        if not errors:
+            if car is None:
+                car = Vehicle(driver=g.user)
+            car.updateDetails(plate, battery, ConnectorType[form["connector"]])
+            db.session.add(car)
+            db.session.commit()
+            flash("Your vehicle was saved.", "success")
+            return redirect(url_for("driver.home"))
+    return render_template("driver/vehicle.html", form=form, errors=errors,
+                           connectors=ConnectorType)
+
+
+# ---------- UC-04 payment methods ----------
+def own_method(method_id):
+    method = db.session.get(PaymentMethod, method_id)
+    if method is None or method not in g.user.activeMethods:
+        abort(404, "This payment method does not exist.")
+    return method
+
+
+@bp.route("/payments", methods=["GET", "POST"])
+@bp.route("/payments/<method_id>", methods=["GET", "POST"])
+@driver_required
+def payments(method_id=None):
+    editing = own_method(method_id) if method_id else None
+    errors = {}
+    if request.method == "POST":
+        card_type = request.form.get("type", "")
+        number = request.form.get("number", "").replace(" ", "")
+        if card_type not in CARD_TYPES:
+            errors["type"] = "Select the card type."
+        if (number or not editing) and not re.fullmatch(r"[0-9]{16}", number):
+            errors["number"] = "Enter a card number of exactly 16 digits."
+        if not errors:
+            method = editing or PaymentMethod(driver=g.user)
+            method.manage(type=card_type, cardNumber=number or None)
+            db.session.add(method)
+            db.session.commit()
+            flash("The payment method was saved.", "success")
+            return redirect(url_for("driver.payments"))
+    return render_template("driver/payments.html", editing=editing, errors=errors,
+                           card_types=CARD_TYPES)
+
+
+@bp.route("/payments/<method_id>/delete", methods=["POST"])
+@driver_required
+def delete_payment(method_id):
+    method = own_method(method_id)
+    needed = any(r.status in ACTIVE_STATUSES for r in g.user.reservations)
+    if needed and len(g.user.activeMethods) == 1:
+        flash("You cannot delete your only payment method while you have an active reservation.",
+              "error")
+    else:
+        method.manage(remove=True)
+        db.session.commit()
+        flash("The payment method was deleted.", "success")
+    return redirect(url_for("driver.payments"))
+
+
+# ---------- UC-05 search ----------
+@bp.route("/stations")
+@driver_required
+def stations():
+    args = request.args
+    place = args.get("location") if args.get("location") in LOCATIONS else "imsiu"
+    connector = ConnectorType.__members__.get(args.get("connector", ""))
+    errors = {}
+    price = positive_number(args["price"], "price", errors) if args.get("price") else None
+    distance = positive_number(args["distance"], "distance", errors) if args.get("distance") else None
+    _, latitude, longitude = LOCATIONS[place]
+    results = [] if errors else g.user.searchStations(
+        latitude, longitude, connector, price, distance, args.get("available") == "1")
+    return render_template("driver/stations.html", results=results, errors=errors,
+                           locations=LOCATIONS, place=place, connectors=ConnectorType)
+
+
+@bp.route("/stations/<station_id>")
+@driver_required
+def station(station_id):
+    """Chargers of one station (Table 6, step 2)."""
+    item = db.session.get(ChargingStation, station_id)
+    if item is None or item.status != StationStatus.ACTIVE:
+        abort(404, "This station is not available.")
+    place = request.args.get("location") if request.args.get("location") in LOCATIONS else "imsiu"
+    _, latitude, longitude = LOCATIONS[place]
+    distance = MapsAdapter.distance_km(latitude, longitude, item.latitude, item.longitude)
+    chargers = sorted((c for c in item.chargers if c.status != ChargerStatus.OUT_OF_SERVICE),
+                      key=lambda c: (c.connectorType.name, c.pricePerKWh))
+    booked = {c.chargerId: sorted((r for r in c.reservations if r.status in ACTIVE_STATUSES),
+                                  key=lambda r: r.startTime) for c in chargers}
+    return render_template("driver/station.html", station=item, chargers=chargers,
+                           distance=distance, booked=booked)
+
+
+# ---------- UC-12 / UC-13 history ----------
+@bp.route("/history")
+@driver_required
+def history():
+    reservations = (Reservation.query.filter_by(driverId=g.user.userId)
+                    .order_by(Reservation.startTime.desc()).all())
+    confirmations = (DigitalConfirmation.query.join(Reservation)
+                     .filter(Reservation.driverId == g.user.userId)
+                     .order_by(DigitalConfirmation.generatedAt.desc()).all())
+    return render_template("driver/history.html", confirmations=confirmations,
+                           past=[r for r in reservations if r.status not in ACTIVE_STATUSES],
+                           sessions=[r.session for r in reservations
+                                     if r.session and r.session.status == SessionStatus.COMPLETED])
+
+
+@bp.route("/confirmations/<confirmation_id>")
+@driver_required
+def confirmation(confirmation_id):
+    item = db.session.get(DigitalConfirmation, confirmation_id)
+    if item is None or item.reservation.driverId != g.user.userId:
+        abort(404, "This confirmation does not exist.")
+    return render_template("driver/confirmation.html", item=item)

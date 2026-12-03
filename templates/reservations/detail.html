@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Reservation{% endblock %}
+{% block head %}{% if progress %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block content %}
+<h1>{{ item.charger.station.name }}</h1>
+<section class="card">
+  <div class="row"><strong>Reservation</strong> {{ badge(item.status) }}</div>
+  <dl>
+    <dt>Charger ID</dt><dd>{{ item.charger.shortId }} ({{ item.charger.connectorType.label }} {{ item.charger.powerType.label }})</dd>
+    <dt>Start time</dt><dd>{{ item.startTime | dt }}</dd>
+    <dt>Duration</dt><dd>{{ item.estimatedDuration | minutes }}</dd>
+    <dt>Price</dt><dd>{{ item.charger.pricePerKWh | money }}/kWh</dd>
+  </dl>
+
+  {% if item.status.name == 'CONFIRMED' %}
+    <p class="muted">Check in between {{ item.startTime.strftime('%H:%M') }} and {{ item.checkInDeadline.strftime('%H:%M') }},
+      or the reservation is canceled automatically.</p>
+    {% if item.canCheckIn %}
+      <form method="post" action="{{ url_for('reservations.check_in', reservation_id=item.reservationId) }}">
+        {{ csrf_field() }}<button class="btn">Check In and Start Charging</button>
+      </form>
+    {% endif %}
+    {% if item.canChange %}
+      <a class="btn outline gap" href="{{ url_for('reservations.modify', reservation_id=item.reservationId) }}">Modify Time</a>
+      <form method="post" action="{{ url_for('reservations.cancel', reservation_id=item.reservationId) }}">
+        {{ csrf_field() }}<button class="btn danger">Cancel Reservation</button>
+      </form>
+    {% endif %}
+    {% if demo %}
+      <form method="post" class="demo" action="{{ url_for('reservations.demo_no_show', reservation_id=item.reservationId) }}">
+        {{ csrf_field() }}Demo tool: <button class="btn small light">Simulate 15 minutes without check-in</button>
+      </form>
+    {% endif %}
+  {% endif %}
+</section>
+
+{% if progress %}
+  <section class="card">
+    <h2>Charging…</h2>
+    <progress max="100" value="{{ progress.percent }}"></progress>
+    <p>{{ progress.energy }} of {{ progress.needed }} kWh ({{ progress.percent }}%)</p>
+    <p class="muted">Simulation: 1 second = 1 minute of charging. The page refreshes by itself.</p>
+    <form method="post" action="{{ url_for('reservations.disconnect', reservation_id=item.reservationId) }}">
+      {{ csrf_field() }}<button class="btn">Disconnect (End Charging)</button>
+    </form>
+  </section>
+{% elif charging %}
+  <section class="card">
+    <div class="row"><h2>Charging session</h2> {{ badge(charging.status) }}</div>
+    <dl>
+      <dt>Checked in</dt><dd>{{ charging.checkInTime | dt }}</dd>
+      <dt>Ended</dt><dd>{{ charging.endTime | dt }}</dd>
+      <dt>Energy delivered</dt><dd>{{ charging.energyDeliveredKWh }} kWh × {{ item.charger.pricePerKWh | money }}</dd>
+      {% if charging.payment %}
+        <dt>Base fee</dt><dd>{{ charging.payment.baseAmount | money }}</dd>
+        <dt>Service charge</dt><dd>{{ charging.payment.serviceCharge | money }}</dd>
+      {% endif %}
+      <dt>Total</dt><dd><strong>{{ charging.totalCost | money }}</strong> (includes the service charge)</dd>
+      {% if charging.payment %}<dt>Payment</dt><dd>{{ badge(charging.payment.status) }}</dd>{% endif %}
+    </dl>
+    {% if not charging.payment or charging.payment.status.name != 'PAID' %}
+      <form method="post" action="{{ url_for('reservations.pay', reservation_id=item.reservationId) }}">
+        {{ csrf_field() }}
+        <label>Pay with
+          <select name="method">
+            {% for m in g.user.activeMethods %}<option value="{{ m.paymentMethodId }}">{{ m.type }} •••• {{ m.lastFour }}</option>{% endfor %}
+          </select>
+        </label>
+        <button class="btn">Pay {{ charging.totalCost | money }}</button>
+      </form>
+      <p><a href="{{ url_for('driver.payments') }}">Manage payment methods</a></p>
+    {% endif %}
+  </section>
+{% endif %}
+
+{% if item.confirmations %}
+  <h2>Confirmations</h2>
+  {% for c in item.confirmations | sort(attribute='generatedAt') %}
+    <a class="card link" href="{{ url_for('driver.confirmation', confirmation_id=c.confirmationId) }}">
+      {{ c.type.label }} confirmation <span class="muted">· {{ c.generatedAt | dt }}</span></a>
+  {% endfor %}
+{% endif %}
+{% endblock %}

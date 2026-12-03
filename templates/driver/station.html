@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}{{ station.name }}{% endblock %}
+{% block content %}
+<h1>{{ station.name }}</h1>
+<p class="muted">{{ station.streetAddress }} · {{ '%.1f' | format(distance) }} km away</p>
+{% for charger in chargers %}
+  <section class="card">
+    <div class="row"><strong>Charger {{ charger.shortId }}</strong> {{ badge(charger.status) }}</div>
+    <p>{{ charger.connectorType.label }} · {{ charger.powerType.label }} · {{ charger.pricePerKWh | money }}/kWh
+      {% if g.user.vehicle and g.user.vehicle.connectorType == charger.connectorType %}<span class="badge available">Fits my car</span>{% endif %}</p>
+    {% for r in booked[charger.chargerId] %}
+      <p class="muted">Booked: {{ r.startTime.strftime('%d %b %H:%M') }} – {{ r.endTime.strftime('%H:%M') }}</p>
+    {% endfor %}
+    {% if charger.status.name != 'UNKNOWN' %}
+      <a class="btn" href="{{ url_for('reservations.new', charger_id=charger.chargerId) }}">Reserve</a>
+    {% endif %}
+  </section>
+{% else %}
+  <p class="muted">No charger is in service at this station.</p>
+{% endfor %}
+{% endblock %}

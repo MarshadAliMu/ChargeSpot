@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros.html" import reservation_card, badge %}
+{% block title %}History{% endblock %}
+{% block content %}
+<h1>History</h1>
+<h2>Charging sessions and payments</h2>
+{% for s in sessions %}
+  <a class="card link" href="{{ url_for('reservations.detail', reservation_id=s.reservationId) }}">
+    <div class="row"><strong>{{ s.reservation.charger.station.name }}</strong>
+      {% if s.payment %}{{ badge(s.payment.status) }}{% else %}<span class="badge pending">Not paid</span>{% endif %}</div>
+    <span class="muted">{{ s.checkInTime | dt }} · {{ s.energyDeliveredKWh }} kWh · {{ s.totalCost | money }}</span>
+  </a>
+{% else %}<p class="muted">No charging sessions yet.</p>{% endfor %}
+
+<h2>Past reservations</h2>
+{% for item in past %}{{ reservation_card(item) }}{% else %}<p class="muted">Nothing yet.</p>{% endfor %}
+
+<h2>Digital confirmations</h2>
+{% for c in confirmations %}
+  <a class="card link" href="{{ url_for('driver.confirmation', confirmation_id=c.confirmationId) }}">
+    <div class="row"><strong>{{ c.type.label }} confirmation</strong><span class="muted">{{ c.deliveryChannel }}</span></div>
+    <span class="muted">{{ c.generatedAt | dt }} · {{ c.reservation.charger.station.name }}</span>
+  </a>
+{% else %}<p class="muted">No confirmations yet.</p>{% endfor %}
+{% endblock %}

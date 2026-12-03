@@ -1,0 +1,17 @@
+{# Small reusable pieces #}
+{% macro field(name, label, value, errors, type='text', hint='') %}
+  <label>{{ label }}
+    <input type="{{ type }}" name="{{ name }}" value="{{ value }}" placeholder="{{ hint }}">
+  </label>
+  {% if errors[name] %}<p class="field-error">{{ errors[name] }}</p>{% endif %}
+{% endmacro %}
+
+{% macro badge(status) %}<span class="badge {{ status.name | lower }}">{{ status.label }}</span>{% endmacro %}
+
+{% macro reservation_card(item) %}
+  <a class="card link" href="{{ url_for('reservations.detail', reservation_id=item.reservationId) }}">
+    <div class="row"><strong>{{ item.charger.station.name }}</strong> {{ badge(item.status) }}</div>
+    <span class="muted">{{ item.startTime | dt }} · {{ item.estimatedDuration | minutes }} ·
+      charger {{ item.charger.shortId }}</span>
+  </a>
+{% endmacro %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Modify Reservation' if reservation else 'Reserve' }}{% endblock %}
+{% block content %}
+{% macro link(charger_id, start) -%}
+  {%- if reservation -%}
+    {{ url_for('reservations.modify', reservation_id=reservation.reservationId, charger=charger_id, start=start, minutes=minutes) }}
+  {%- else -%}
+    {{ url_for('reservations.new', charger_id=charger_id, start=start, minutes=minutes) }}
+  {%- endif -%}
+{%- endmacro %}
+
+<h1>{{ 'Modify Reservation' if reservation else 'Reserve a Charger' }}</h1>
+<p class="muted">{{ charger.station.name }} · charger {{ charger.shortId }} · {{ charger.connectorType.label }}
+  {{ charger.powerType.label }} · {{ charger.pricePerKWh | money }}/kWh</p>
+
+{% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+{% if suggestions or others %}
+  <section class="card">
+    <h2>Suggestions</h2>
+    {% for time in suggestions %}
+      <a class="btn outline gap" href="{{ link(charger.chargerId, time.strftime('%Y-%m-%dT%H:%M')) }}">Same charger at {{ time.strftime('%d %b %H:%M') }}</a>
+    {% endfor %}
+    {% for other in others %}
+      <a class="btn outline gap" href="{{ link(other.chargerId, start_text) }}">Charger {{ other.shortId }} ({{ other.connectorType.label }}) at your time</a>
+    {% endfor %}
+  </section>
+{% endif %}
+
+<form method="get" class="card">
+  {% if reservation %}<input type="hidden" name="charger" value="{{ charger.chargerId }}">{% endif %}
+  <label>Start date and time
+    <input type="datetime-local" name="start" value="{{ start_text }}" required>
+  </label>
+  <label>Estimated duration
+    <select name="minutes">
+      {% for d in durations %}<option value="{{ d }}" {{ 'selected' if d == minutes }}>{{ d }} minutes</option>{% endfor %}
+    </select>
+  </label>
+  <button class="btn {{ 'outline' if summary }}">Check Availability</button>
+</form>
+
+{% if summary %}
+  <section class="card summary">
+    <h2>Reservation summary</h2>
+    <dl>
+      <dt>Station</dt><dd>{{ charger.station.name }}</dd>
+      <dt>Charger ID</dt><dd>{{ charger.shortId }}</dd>
+      <dt>Start time</dt><dd>{{ summary.start | dt }}</dd>
+      <dt>Duration</dt><dd>{{ summary.minutes }} minutes</dd>
+      <dt>Estimated cost (up to)</dt><dd>{{ summary.cost | money }}</dd>
+    </dl>
+    <form method="post">
+      {{ csrf_field() }}
+      <input type="hidden" name="charger" value="{{ charger.chargerId }}">
+      <input type="hidden" name="start" value="{{ start_text }}">
+      <input type="hidden" name="minutes" value="{{ minutes }}">
+      <button class="btn">{{ 'Save Changes' if reservation else 'Confirm Reservation' }}</button>
+    </form>
+    {% if reservation %}
+      <a class="btn outline" href="{{ url_for('reservations.detail', reservation_id=reservation.reservationId) }}">Keep the old time</a>
+    {% else %}
+      <a class="btn outline" href="{{ url_for('driver.station', station_id=charger.stationId) }}">Cancel</a>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,27 +1,39 @@
 {% extends "base.html" %}
+{% from "macros.html" import reservation_card %}
 {% block title %}Home{% endblock %}
 {% block content %}
 <h1>Welcome, {{ g.user.name }}</h1>
+<a class="btn gap" href="{{ url_for('driver.stations') }}">Find a Charging Station</a>
+
+{% for item in unpaid %}
+  <div class="flash error">A session at {{ item.charger.station.name }} is waiting for payment.
+    <a href="{{ url_for('reservations.detail', reservation_id=item.reservationId) }}">Pay now</a></div>
+{% endfor %}
+
+{% if upcoming %}
+  <h2>Active reservations</h2>
+  {% for item in upcoming %}{{ reservation_card(item) }}{% endfor %}
+{% endif %}
+
 <section class="card">
-  <h2>My Profile</h2>
+  <div class="row"><h2>My Profile</h2><a href="{{ url_for('driver.profile') }}">Edit</a></div>
   <p>{{ g.user.email }}<br>{{ g.user.phone }}</p>
 </section>
 <section class="card">
-  <h2>My Vehicle</h2>
+  <div class="row"><h2>My Vehicle</h2><a href="{{ url_for('driver.vehicle') }}">{{ 'Edit' if g.user.vehicle else 'Add' }}</a></div>
   {% if g.user.vehicle %}
     <p>Plate {{ g.user.vehicle.plateNumber }}<br>
-      {{ g.user.vehicle.batteryCapacityKWh }} kWh · {{ g.user.vehicle.connectorType.label }}</p>
+      {{ '%g' | format(g.user.vehicle.batteryCapacityKWh) }} kWh · {{ g.user.vehicle.connectorType.label }}</p>
   {% else %}
     <p class="muted">No vehicle saved yet.</p>
   {% endif %}
 </section>
 <section class="card">
-  <h2>Payment Methods</h2>
-  {% for method in g.user.paymentMethods if method.status.name == 'ACTIVE' %}
+  <div class="row"><h2>Payment Methods</h2><a href="{{ url_for('driver.payments') }}">Manage</a></div>
+  {% for method in g.user.activeMethods %}
     <p>{{ method.type }} ending in {{ method.lastFour }}</p>
   {% else %}
     <p class="muted">No payment method saved yet.</p>
   {% endfor %}
 </section>
-<p class="muted">Station search and editing your data will be added in the next stage.</p>
 {% endblock %}

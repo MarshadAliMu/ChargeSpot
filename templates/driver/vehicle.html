@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "macros.html" import field %}
+{% block title %}My Vehicle{% endblock %}
+{% block content %}
+<h1>My Vehicle</h1>
+<form method="post" class="card" novalidate>
+  {{ csrf_field() }}
+  {{ field('plate', 'Plate number', form.plate, errors, hint='ABC 1234') }}
+  {{ field('battery', 'Battery capacity (kWh)', form.battery, errors, hint='75') }}
+  <label>Connector type
+    <select name="connector">
+      <option value="">Select…</option>
+      {% for c in connectors %}
+        <option value="{{ c.name }}" {{ 'selected' if form.connector == c.name }}>{{ c.label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% if errors.connector %}<p class="field-error">{{ errors.connector }}</p>{% endif %}
+  <button class="btn">Save Vehicle</button>
+</form>
+{% endblock %}

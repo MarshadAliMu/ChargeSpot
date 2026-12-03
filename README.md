@@ -27,9 +27,21 @@ To start again from clean data, stop the app and delete that file.
 Admins have a second verification step. The e-mail is simulated: the code is shown
 on the verification page and printed in the terminal.
 
+## Trying the driver side
+
+1. Log in as the driver, open **Stations**, choose a station and press **Reserve**.
+2. Keep the suggested start time (now), check availability and confirm.
+3. Press **Check In and Start Charging** (open for 15 minutes from the start time).
+4. Charging is simulated: 1 second = 1 minute. Press **Disconnect**, or wait until the battery is full.
+5. Pay. A card number ending in `0000` is declined, to show a failed payment.
+6. To show the 15-minute no-show rule, reserve again and use the **Demo tool** button.
+
+Business rules such as the service charge and the grace period are in `config.py`.
+External services (maps, payment gateway, notifications) are simulated in `adapters.py`.
+
 ## Progress
 
 - [x] Stage 1: database, log in, access control, layout
-- [ ] Stage 2: driver side
+- [x] Stage 2: driver side
 - [ ] Stage 3: admin side
 - [ ] Stage 4: tests and documentation
