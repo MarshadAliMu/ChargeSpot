@@ -230,7 +230,7 @@ def station_form(station_id=None):
             try:
                 if station:
                     station.manageDetails(*values, status=StationStatus.__members__.get(form["status"]))
-                    g.user.log("STATION_UPDATED", "ChargingStation", station.stationId)
+                    g.user.manageInfrastructure(station, "STATION_UPDATED")
                     db.session.commit()
                     flash("Station updated.", "success")
                     return redirect(url_for("admin.station", station_id=station.stationId))
@@ -239,7 +239,7 @@ def station_form(station_id=None):
                                       longitude=lng, status=StationStatus.INACTIVE)
                 db.session.add(new)
                 db.session.flush()
-                g.user.log("STATION_CREATED", "ChargingStation", new.stationId)
+                g.user.manageInfrastructure(new, "STATION_CREATED")
                 db.session.commit()
                 flash("Station saved (Inactive). Now add its charger ports.", "success")
                 return redirect(url_for("admin.station", station_id=new.stationId))
@@ -299,7 +299,7 @@ def add_chargers(station_id):
     for values in valid:
         charger = item.addCharger(*values)
         db.session.flush()
-        g.user.log("CHARGER_ADDED", "Charger", charger.chargerId)
+        g.user.manageInfrastructure(charger, "CHARGER_ADDED")
     g.user.log(f"CHARGERS_ADDED: {len(valid)}", "ChargingStation", station_id)
     db.session.commit()
     flash(f"{len(valid)} charger port(s) added.", "success")
@@ -318,7 +318,7 @@ def charger(charger_id):
         values = validate_charger(form["connector"], form["power"], form["price"], errors)
         if values:
             item.connectorType, item.powerType, item.pricePerKWh = values
-            g.user.log("CHARGER_UPDATED", "Charger", charger_id)
+            g.user.manageInfrastructure(item, "CHARGER_UPDATED")
             db.session.commit()
             flash("Charger updated.", "success")
             return redirect(url_for("admin.charger", charger_id=charger_id))
@@ -334,11 +334,11 @@ def charger_service(charger_id):
     item = get_or_404(Charger, charger_id)
     if request.form.get("action") == "return":
         item.returnToService()
-        g.user.log("CHARGER_RETURNED_TO_SERVICE", "Charger", charger_id)
+        g.user.manageInfrastructure(item, "CHARGER_RETURNED_TO_SERVICE")
         flash("The charger is back in service.", "success")
     else:
         item.markOutOfService("Marked Out of Service by an administrator")
-        g.user.log("CHARGER_OUT_OF_SERVICE", "Charger", charger_id)
+        g.user.manageInfrastructure(item, "CHARGER_OUT_OF_SERVICE")
         flash("The charger is Out of Service. Check its reservations.", "success")
     db.session.commit()
     return redirect(url_for("admin.charger", charger_id=charger_id))
@@ -445,8 +445,7 @@ def reports():
             start, end, error = selected_period()
         if not error:
             wanted = ReportFormat.__members__.get(args.get("export", ""))
-            report = Report(adminId=g.user.userId, type=kind, periodStart=start, periodEnd=end,
-                            format=wanted)
+            report = g.user.generateReport(kind, start, end, wanted)
             table = report.generate(connector=ConnectorType.__members__.get(args.get("connector", "")),
                                     order=args.get("order", "desc"))
             db.session.add(report)
@@ -482,13 +481,14 @@ def account(user_id):
                 reason = request.form.get("reason")
                 if reason not in SUSPEND_REASONS:
                     raise DomainError("Select a reason before suspending the account.")
-                g.user.suspendAccount(user, reason)
+                g.user.manageAccounts(user, action, reason=reason)
                 flash("Account suspended.", "success")
             elif action == "reinstate":
-                g.user.reinstateAccount(user)
+                g.user.manageAccounts(user, action)
                 flash("Account reinstated.", "success")
             elif action == "role" and isinstance(user, SystemAdmin):
-                g.user.assignRole(user, get_or_404(Role, request.form.get("role", "")))
+                role = get_or_404(Role, request.form.get("role", ""))
+                g.user.manageAccounts(user, action, role=role)
                 flash("Role changed.", "success")
         except DomainError as problem:
             db.session.rollback()

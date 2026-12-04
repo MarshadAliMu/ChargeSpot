@@ -241,6 +241,28 @@ class SystemAdmin(User):
         db.session.add(AuditLog(actorId=self.userId, action=action[:200],
                                 entityType=entityType, entityId=entityId))
 
+    def manageInfrastructure(self, record, action):
+        """Record who changed a station or charger (A2.3)."""
+        entity = type(record).__name__
+        key = record.stationId if entity == "ChargingStation" else record.chargerId
+        self.log(action, entity, key)
+
+    def manageAccounts(self, account, action, reason=None, role=None):
+        """UC-21: one entry point for suspend, reinstate and role assignment."""
+        if action == "suspend":
+            self.suspendAccount(account, reason)
+        elif action == "reinstate":
+            self.reinstateAccount(account)
+        elif action == "role":
+            self.assignRole(account, role)
+        else:
+            raise DomainError("Unknown account action.")
+
+    def generateReport(self, type, periodStart, periodEnd, format=None):
+        """UC-19: create a report record for this admin (saved by the caller)."""
+        return Report(adminId=self.userId, type=type, periodStart=periodStart,
+                      periodEnd=periodEnd, format=format)
+
     def suspendAccount(self, account, reason):
         """UC-21 / A8: suspend with a reason; a suspended driver's bookings are canceled."""
         if account.userId == self.userId:

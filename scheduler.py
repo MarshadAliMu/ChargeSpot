@@ -5,8 +5,8 @@ import time
 from datetime import datetime, timedelta
 
 import settings
-from models import (db, BackupRecord, BackupStatus, BackupType, Charger, ChargingSession,
-                    Reservation, ReservationStatus, SessionStatus)
+from models import (db, BackupRecord, BackupStatus, BackupType, Charger, ChargerStatus,
+                    ChargingSession, Reservation, ReservationStatus, SessionStatus)
 
 INTERVAL_SECONDS = 10
 BACKUP_EVERY = timedelta(days=1)  # A14: daily scheduled backup
@@ -40,7 +40,19 @@ def run_scheduled_backup(app):
         BackupRecord.create(BackupType.SCHEDULED, backup_folder(app))
 
 
+def reconnect_sensors():
+    """The simulated sensors report again when the app starts, so that chargers do not
+    all become Unknown only because the app was closed for a day."""
+    for charger in Charger.query.filter(Charger.status.in_(
+            [ChargerStatus.AVAILABLE, ChargerStatus.RESERVED, ChargerStatus.OCCUPIED])):
+        charger.lastSensorUpdate = datetime.now()
+    db.session.commit()
+
+
 def start(app):
+    with app.app_context():
+        reconnect_sensors()
+
     def loop():
         while True:
             try:
