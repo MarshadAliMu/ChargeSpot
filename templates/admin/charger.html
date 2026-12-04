@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros.html" import field, badge %}
+{% from "admin/macros.html" import select %}
+{% block title %}Charger{% endblock %}
+{% block content %}
+<h1>Charger {{ charger.shortId }} {{ badge(charger.status) }}</h1>
+<p><a href="{{ url_for('admin.station', station_id=charger.stationId) }}">{{ charger.station.name }}</a>
+  <span class="muted">· last sensor signal: {{ charger.lastSensorUpdate | dt if charger.lastSensorUpdate else 'never' }}</span></p>
+
+<form method="post" class="card form" novalidate>
+  {{ csrf_field() }}
+  {{ select('connector', 'Connector type', connectors, form.connector, errors) }}
+  {{ select('power', 'AC / DC', powers, form.power, errors) }}
+  {{ field('price', 'Price per kWh (' ~ currency ~ ')', form.price, errors) }}
+  <button class="btn">Save</button>
+</form>
+
+<form method="post" class="card inline" action="{{ url_for('admin.charger_service', charger_id=charger.chargerId) }}">
+  {{ csrf_field() }}
+  {% if charger.status.name in ('OUT_OF_SERVICE', 'UNKNOWN') %}
+    <button class="btn small" name="action" value="return">Resolve and return to service</button>
+  {% else %}
+    <button class="btn small danger" name="action" value="out">Mark Out of Service</button>
+  {% endif %}
+</form>
+
+<section class="card"><h2>Open issues</h2>
+  {% for i in charger.openIssues %}<p>{{ i.reason }} <span class="muted">· {{ i.detectedAt | dt }}</span></p>
+  {% else %}<p class="muted">None.</p>{% endfor %}
+</section>
+
+<section class="card"><h2>Confirmed reservations</h2>
+  {% for r in active %}
+    <div class="row gap"><span>{{ r.startTime | dt }} · {{ r.estimatedDuration | minutes }} · {{ r.driver.name }}</span>
+      <form method="post" action="{{ url_for('admin.cancel_reservation', reservation_id=r.reservationId) }}">
+        {{ csrf_field() }}<button class="btn small danger">Cancel (override)</button></form></div>
+  {% else %}<p class="muted">None.</p>{% endfor %}
+</section>
+{% endblock %}

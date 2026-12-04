@@ -72,7 +72,8 @@ def load_user():
         session.clear()
         flash("Your session expired because of inactivity. Please log in again.", "error")
         return redirect(url_for("auth.login"))
-    session["lastSeen"] = time.time()
+    if request.endpoint != "admin.stats":  # auto refresh must not count as activity
+        session["lastSeen"] = time.time()
     g.user = user
     return None
 

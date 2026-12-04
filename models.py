@@ -1,5 +1,9 @@
 """Database models. Class, table and field names follow the Class Diagram (Figure 9)."""
 import enum
+import os
+import shutil
+import sqlite3
+import tempfile
 import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -232,6 +236,42 @@ class SystemAdmin(User):
     def hasPermission(self, permission):
         return permission in self.role.permissions
 
+    def log(self, action, entityType, entityId):
+        """Every admin action is recorded with who did it and when."""
+        db.session.add(AuditLog(actorId=self.userId, action=action[:200],
+                                entityType=entityType, entityId=entityId))
+
+    def suspendAccount(self, account, reason):
+        """UC-21 / A8: suspend with a reason; a suspended driver's bookings are canceled."""
+        if account.userId == self.userId:
+            raise DomainError("You cannot suspend your own account.")
+        if account.accountStatus == AccountStatus.SUSPENDED:
+            raise DomainError("This account is already suspended.")
+        account.accountStatus = AccountStatus.SUSPENDED
+        self.log(f"ACCOUNT_SUSPENDED: {reason}", "User", account.userId)
+        db.session.commit()
+        if isinstance(account, Driver):
+            for reservation in list(account.reservations):
+                if reservation.status == ReservationStatus.CONFIRMED:
+                    reservation.cancel(byAdmin=True)
+
+    def reinstateAccount(self, account):
+        if account.accountStatus == AccountStatus.ACTIVE:
+            raise DomainError("This account is already active.")
+        account.accountStatus = AccountStatus.ACTIVE
+        self.log("ACCOUNT_REINSTATED", "User", account.userId)
+        db.session.commit()
+
+    def assignRole(self, admin, role):
+        """A12: only an admin who manages roles can change another admin's role."""
+        if not self.hasPermission("manage_roles"):
+            raise DomainError("Only a higher-level administrator can change roles.")
+        if admin.userId == self.userId:
+            raise DomainError("You cannot change your own role.")
+        admin.role = role
+        self.log(f"ROLE_ASSIGNED: {role.name}", "User", admin.userId)
+        db.session.commit()
+
 
 # ---------- Driver data ----------
 class Vehicle(db.Model):
@@ -287,6 +327,58 @@ class ChargingStation(db.Model):
     status = db.Column(db.Enum(StationStatus), nullable=False, default=StationStatus.INACTIVE)
 
     chargers = db.relationship("Charger", back_populates="station")
+
+    @staticmethod
+    def findDuplicate(latitude, longitude, excludeId=None):
+        """A1: a station within about 10 metres counts as the same location."""
+        for station in ChargingStation.query:
+            if (station.stationId != excludeId and abs(station.latitude - latitude) < 0.0001
+                    and abs(station.longitude - longitude) < 0.0001):
+                return station
+        return None
+
+    def manageDetails(self, name, streetAddress, latitude, longitude, status=None):
+        if status == StationStatus.ACTIVE and not self.chargers:
+            raise DomainError("Add at least one charger before activating the station.")
+        self.name, self.streetAddress = name, streetAddress
+        self.latitude, self.longitude = latitude, longitude
+        if status:
+            self.status = status
+
+    def addCharger(self, connectorType, powerType, pricePerKWh, operational=False):
+        """A3: new ports are Out of Service unless a manual status check confirms otherwise."""
+        first = not self.chargers
+        charger = Charger(connectorType=connectorType, powerType=powerType,
+                          pricePerKWh=pricePerKWh,
+                          status=ChargerStatus.AVAILABLE if operational
+                          else ChargerStatus.OUT_OF_SERVICE,
+                          lastSensorUpdate=datetime.now() if operational else None)
+        self.chargers.append(charger)
+        if first:
+            self.status = StationStatus.ACTIVE  # A1.2
+        db.session.flush()
+        if not operational:
+            charger.flagForInspection("New charger waiting for a manual status check")
+        return charger
+
+    def remove(self):
+        """A2: not allowed with an active reservation. Stations with history are only
+        deactivated, so that old reservations and payments stay correct."""
+        reservations = [r for c in self.chargers for r in c.reservations]
+        if any(r.status in (ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN)
+               for r in reservations):
+            raise DomainError("This station has an active reservation and cannot be removed.")
+        if reservations:
+            self.status = StationStatus.INACTIVE
+            for charger in self.chargers:
+                charger.status = ChargerStatus.OUT_OF_SERVICE
+            return "deactivated"
+        for charger in list(self.chargers):
+            for item in charger.sensorReadings + charger.issues:
+                db.session.delete(item)
+            db.session.delete(charger)
+        db.session.delete(self)
+        return "deleted"
 
 
 class Charger(db.Model):
@@ -356,6 +448,76 @@ class Charger(db.Model):
                      vehicle.batteryCapacityKWh)
         return cents(energy * self.pricePerKWh) + config.SERVICE_CHARGE
 
+    @property
+    def openIssues(self):
+        return [i for i in self.issues if i.status == IssueStatus.OPEN]
+
+    def flagForInspection(self, reason):
+        """Add an item to the admin's queue (once per open reason)."""
+        if not any(i.reason == reason for i in self.openIssues):
+            self.issues.append(ChargerIssue(reason=reason, status=IssueStatus.OPEN))
+
+    def updateStatus(self, reported):
+        """UC-17: apply one simulated IoT sensor signal."""
+        now = datetime.now()
+        reading = SensorReading(reportedStatus=reported, receivedAt=now)
+        reading.validate()
+        self.sensorReadings.append(reading)
+        self.lastSensorUpdate = now
+        if self.status == ChargerStatus.UNKNOWN:  # the signal is back
+            for issue in self.openIssues:
+                if issue.reason.startswith("No sensor signal"):
+                    issue.resolve()
+            self.status = ChargerStatus.AVAILABLE
+        session = self.activeSession()
+        booked = [r for r in self.conflicts(now, now + timedelta(days=366))
+                  if r.status == ReservationStatus.CONFIRMED]
+
+        if reported == ChargerStatus.OUT_OF_SERVICE:
+            self.status = reported
+            self.flagForInspection("Sensor reported Out of Service")
+            if booked or session:
+                self.flagForInspection("Conflict: Out of Service signal while a reservation exists")
+        elif reported == ChargerStatus.OCCUPIED:
+            if not session and any(r.startTime <= now for r in booked):
+                self.flagForInspection("Conflict: Occupied signal during a reservation "
+                                       "without check-in")
+            self.status = reported
+        elif not (self.status == ChargerStatus.OUT_OF_SERVICE and self.openIssues):
+            self.status = ChargerStatus.AVAILABLE  # a broken charger waits for the admin
+        db.session.flush()
+        if session and reported != ChargerStatus.OCCUPIED:
+            session.complete()  # the vehicle was disconnected
+        self.refreshStatus()
+        db.session.commit()
+
+    def checkStale(self, timeoutMinutes):
+        """A4.3: no signal for too long -> Unknown and flagged for inspection."""
+        if (self.status in (ChargerStatus.AVAILABLE, ChargerStatus.RESERVED,
+                            ChargerStatus.OCCUPIED)
+                and self.lastSensorUpdate
+                and datetime.now() - self.lastSensorUpdate > timedelta(minutes=timeoutMinutes)
+                and not self.activeSession()):
+            self.status = ChargerStatus.UNKNOWN
+            self.flagForInspection("No sensor signal: manual inspection needed")
+
+    def markOutOfService(self, reason):
+        session = self.activeSession()
+        self.status = ChargerStatus.OUT_OF_SERVICE
+        self.flagForInspection(reason)
+        db.session.flush()
+        if session:
+            session.complete()
+
+    def returnToService(self):
+        """A8: the admin resolves an Out of Service or Unknown charger."""
+        for issue in self.openIssues:
+            issue.resolve()
+        self.status = ChargerStatus.AVAILABLE
+        self.lastSensorUpdate = datetime.now()
+        db.session.flush()
+        self.refreshStatus()
+
     def refreshStatus(self):
         """Keep Available / Reserved / Occupied in step with reservations and sessions."""
         if self.status in (ChargerStatus.OUT_OF_SERVICE, ChargerStatus.UNKNOWN):
@@ -379,6 +541,12 @@ class SensorReading(db.Model):
 
     charger = db.relationship("Charger", back_populates="sensorReadings")
 
+    def validate(self):
+        """Sensors may only report the three physical states."""
+        if self.reportedStatus not in (ChargerStatus.AVAILABLE, ChargerStatus.OCCUPIED,
+                                       ChargerStatus.OUT_OF_SERVICE):
+            raise DomainError("Invalid sensor signal.")
+
 
 class ChargerIssue(db.Model):
     __tablename__ = "ChargerIssue"
@@ -391,6 +559,10 @@ class ChargerIssue(db.Model):
     resolvedAt = db.Column(db.DateTime)
 
     charger = db.relationship("Charger", back_populates="issues")
+
+    def resolve(self):
+        self.status = IssueStatus.RESOLVED
+        self.resolvedAt = datetime.now()
 
 
 # ---------- Reservation, charging and payment ----------
@@ -502,8 +674,11 @@ class Reservation(db.Model):
         confirmation.send()
         return True
 
-    def cancel(self):
-        if not self.canChange or not self._close(ReservationStatus.CANCELED_BY_DRIVER, "In-App"):
+    def cancel(self, byAdmin=False):
+        if byAdmin:  # A8.4: admin override, the driver is notified
+            if not self._close(ReservationStatus.CANCELED_BY_ADMIN, "E-mail"):
+                raise DomainError("Only a confirmed reservation can be canceled.")
+        elif not self.canChange or not self._close(ReservationStatus.CANCELED_BY_DRIVER, "In-App"):
             raise DomainError("A reservation can only be canceled before its start time.")
 
     def releaseNoShow(self):
@@ -670,6 +845,18 @@ class Report(db.Model):
 
     admin = db.relationship("SystemAdmin", back_populates="reports")
 
+    def generate(self, **options):
+        """UC-19: build the report table for this type and period."""
+        import analytics
+        return analytics.build_report(self, **options)
+
+    def export(self, table):
+        """UC-20: return (file bytes, MIME type) in this report's format."""
+        import analytics
+        if self.format == ReportFormat.PDF:
+            return analytics.to_pdf(table), "application/pdf"
+        return analytics.to_csv(table["headers"], table["rows"]), "text/csv"
+
 
 class AuditLog(db.Model):
     __tablename__ = "AuditLog"
@@ -692,6 +879,59 @@ class BackupRecord(db.Model):
     createdAt = db.Column(db.DateTime, nullable=False, default=datetime.now)
     status = db.Column(db.Enum(BackupStatus), nullable=False)
     storageLocation = db.Column(db.String(255), nullable=False)
+
+    @classmethod
+    def create(cls, type, folder):
+        """UC-22: copy the whole database into a new backup file."""
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, f"chargespot-{datetime.now():%Y%m%d-%H%M%S-%f}.db")
+        try:
+            copy_database(db.engine.url.database, path)
+            status = BackupStatus.SUCCESS
+        except (sqlite3.Error, OSError):
+            status = BackupStatus.FAILED
+        record = cls(type=type, status=status, storageLocation=path)
+        db.session.add(record)
+        db.session.commit()
+        return record
+
+    def testRecovery(self):
+        """A14.2: restore into a temporary file and check it. Live data is not touched."""
+        self._requireFile()
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "recovery.db")
+            shutil.copy(self.storageLocation, path)
+            connection = sqlite3.connect(path)
+            try:
+                if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise DomainError("Recovery test failed: the backup file is damaged.")
+                return {table: connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
+                        for table in ("User", "ChargingStation", "Charger", "Reservation")}
+            except sqlite3.Error:
+                raise DomainError("Recovery test failed: the backup file is damaged.")
+            finally:
+                connection.close()
+
+    def restore(self):
+        """Replace the live data with this backup."""
+        self.testRecovery()
+        source, target = self.storageLocation, db.engine.url.database
+        db.session.remove()
+        copy_database(source, target)
+
+    def _requireFile(self):
+        if self.status != BackupStatus.SUCCESS or not os.path.exists(self.storageLocation):
+            raise DomainError("The backup file was not found.")
+
+
+def copy_database(source, target):
+    """SQLite's online backup: a consistent copy even while the app is running."""
+    first, second = sqlite3.connect(source), sqlite3.connect(target)
+    try:
+        first.backup(second)
+    finally:
+        first.close()
+        second.close()
 
 
 def lock_charger(chargerId):

@@ -39,9 +39,26 @@ on the verification page and printed in the terminal.
 Business rules such as the service charge and the grace period are in `config.py`.
 External services (maps, payment gateway, notifications) are simulated in `adapters.py`.
 
+The history driver (history@chargespot.test, same driver password) owns the sample
+past sessions used by the dashboard and reports.
+
+## Admin dashboard
+
+| Page | Use case |
+|------|----------|
+| Stations and Chargers | UC-14, UC-15, UC-16 |
+| Out of Service, Reservations (admin override) | UC-15 |
+| IoT Simulator (sensor signals, "Go silent" shows Unknown) | UC-17 |
+| Dashboard, Usage Monitoring, Reservation Trends | UC-18 |
+| Reports, with PDF / CSV export | UC-19, UC-20 |
+| Accounts and Roles, Audit Log | UC-21 |
+| Backups (manual, daily, recovery test, restore) | UC-22 |
+
+Backups are saved in `instance/backups`. They are not encrypted in this simulation.
+
 ## Progress
 
 - [x] Stage 1: database, log in, access control, layout
 - [x] Stage 2: driver side
-- [ ] Stage 3: admin side
+- [x] Stage 3: admin side
 - [ ] Stage 4: tests and documentation

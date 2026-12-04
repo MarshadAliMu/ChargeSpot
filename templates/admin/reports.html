@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "admin/macros.html" import table as data_table %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<h1>Reports</h1>
+<form method="get" class="card inline">
+  <label>Report <select name="type">
+    {% for t in types %}<option value="{{ t.name }}" {{ 'selected' if kind == t }}>{{ t.label }}</option>{% endfor %}
+  </select></label>
+  <label>Period <select name="period">
+    {% for key, value in periods.items() %}<option value="{{ key }}" {{ 'selected' if key == period }}>{{ value[0] }}</option>{% endfor %}
+  </select></label>
+  <label>From (custom) <input type="date" name="start" value="{{ start or '' }}"></label>
+  <label>To (custom) <input type="date" name="end" value="{{ end or '' }}"></label>
+  <label>Revenue order <select name="order">
+    <option value="desc">Highest first</option><option value="asc" {{ 'selected' if request.args.order == 'asc' }}>Lowest first</option>
+  </select></label>
+  <label>Connector (analysis) <select name="connector"><option value="">All</option>
+    {% for c in connectors %}<option value="{{ c.name }}" {{ 'selected' if request.args.connector == c.name }}>{{ c.label }}</option>{% endfor %}
+  </select></label>
+  <button class="btn small">Generate</button>
+</form>
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+
+{% if table %}
+  <section class="card">
+    <div class="row"><h2>{{ table.title }}</h2>
+      <span class="actions">
+        {% for f in ('PDF', 'CSV') %}
+          {% set query = dict(request.args) %}{% set _ = query.update({'export': f}) %}
+          <a class="btn small" href="{{ url_for('admin.reports', **query) }}">Export {{ f }}</a>
+        {% endfor %}
+      </span>
+    </div>
+    {% if table.empty %}
+      <div class="flash error">Zero activity: no sessions were completed in this period.</div>
+    {% else %}
+      {{ data_table(table.headers, table.rows, table.highlight) }}
+      <p><strong>{{ table.note }}</strong></p>
+    {% endif %}
+  </section>
+{% endif %}
+
+<section class="card"><h2>Recently generated</h2>
+  {% for r in history %}<p class="muted">{{ r.type.label }} · {{ r.periodStart }} to {{ r.periodEnd }} · {{ r.admin.name }}{% if r.format %} · {{ r.format.label }}{% endif %}</p>
+  {% else %}<p class="muted">No reports yet.</p>{% endfor %}
+</section>
+{% endblock %}

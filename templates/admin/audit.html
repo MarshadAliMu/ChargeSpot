@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Audit Log{% endblock %}
+{% block content %}
+<h1>Audit Log</h1>
+<section class="card scroll"><table>
+  <thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Record</th></tr></thead>
+  <tbody>
+  {% for a in items %}
+    <tr><td>{{ a.timestamp | dt }}</td><td>{{ a.actor.name }}</td><td>{{ a.action }}</td>
+      <td class="muted">{{ a.entityType }} {{ a.entityId[:8] | upper if a.entityId }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></section>
+<p class="muted">The newest 200 entries are shown.</p>
+{% endblock %}

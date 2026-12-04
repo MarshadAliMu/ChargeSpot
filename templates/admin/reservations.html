@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Reservations{% endblock %}
+{% block content %}
+<h1>Reservations</h1>
+<form method="get" class="card inline">
+  <label>Status <select name="status"><option value="">All</option>
+    {% for s in statuses %}<option value="{{ s.name }}" {{ 'selected' if request.args.status == s.name }}>{{ s.label }}</option>{% endfor %}
+  </select></label>
+  <button class="btn small">Filter</button>
+</form>
+<section class="card scroll"><table>
+  <thead><tr><th>Start</th><th>Duration</th><th>Driver</th><th>Station</th><th>Charger</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for r in items %}
+    <tr><td>{{ r.startTime | dt }}</td><td>{{ r.estimatedDuration | minutes }}</td><td>{{ r.driver.name }}</td>
+      <td>{{ r.charger.station.name }}</td><td>{{ r.charger.shortId }}</td><td>{{ badge(r.status) }}</td>
+      <td>{% if r.status.name == 'CONFIRMED' %}
+        <form method="post" action="{{ url_for('admin.cancel_reservation', reservation_id=r.reservationId) }}"
+              onsubmit="return confirm('Cancel this reservation and notify the driver?')">
+          {{ csrf_field() }}<button class="btn small danger">Cancel</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No reservations.</td></tr>{% endfor %}
+  </tbody>
+</table></section>
+<p class="muted">The newest 100 reservations are shown.</p>
+{% endblock %}

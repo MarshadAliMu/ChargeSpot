@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}{{ station.name }}{% endblock %}
+{% block content %}
+<div class="row"><h1>{{ station.name }} {{ badge(station.status) }}</h1>
+  <span class="actions">
+    <a class="btn small" href="{{ url_for('admin.station_form', station_id=station.stationId) }}">Edit</a>
+    <form method="post" action="{{ url_for('admin.delete_station', station_id=station.stationId) }}"
+          onsubmit="return confirm('Remove this station?')">
+      {{ csrf_field() }}<button class="btn small danger">Remove</button></form>
+  </span>
+</div>
+<p class="muted">{{ station.streetAddress }} · {{ station.latitude }}, {{ station.longitude }} · number {{ station.stationId }}</p>
+
+<section class="card scroll"><h2>Chargers</h2><table>
+  <thead><tr><th>Charger</th><th>Connector</th><th>Type</th><th>Price/kWh</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for c in station.chargers %}
+    <tr><td><a href="{{ url_for('admin.charger', charger_id=c.chargerId) }}">{{ c.shortId }}</a></td>
+      <td>{{ c.connectorType.label }}</td><td>{{ c.powerType.label }}</td>
+      <td>{{ c.pricePerKWh | money }}</td><td>{{ badge(c.status) }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No chargers yet. The station stays Inactive.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></section>
+
+{% if g.user.hasPermission('manage_chargers') %}
+<form method="post" class="card scroll" action="{{ url_for('admin.add_chargers', station_id=station.stationId) }}" novalidate>
+  {{ csrf_field() }}
+  <h2>Add charger ports</h2>
+  <p class="muted">Fill one row for each port. New ports are Out of Service unless you confirm the status check.</p>
+  <table>
+    <thead><tr><th>Connector</th><th>AC / DC</th><th>Price per kWh ({{ currency }})</th><th>Status check: working</th></tr></thead>
+    <tbody>
+    {% for i in range(4) %}
+      <tr>
+        {% for key, options in [('connector', connectors), ('power', powers)] %}
+          <td><select name="{{ i }}-{{ key }}"><option value="">—</option>
+            {% for o in options %}<option value="{{ o.name }}" {{ 'selected' if form.get(i ~ '-' ~ key) == o.name }}>{{ o.label }}</option>{% endfor %}
+          </select>{% if errors.get(i ~ '-' ~ key) %}<p class="field-error">{{ errors.get(i ~ '-' ~ key) }}</p>{% endif %}</td>
+        {% endfor %}
+        <td><input name="{{ i }}-price" value="{{ form.get(i ~ '-price', '') }}">
+          {% if errors.get(i ~ '-price') %}<p class="field-error">{{ errors.get(i ~ '-price') }}</p>{% endif %}</td>
+        <td><input type="checkbox" name="{{ i }}-checked" value="1" {{ 'checked' if form.get(i ~ '-checked') }}></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <button class="btn small">Save Ports</button>
+</form>
+{% endif %}
+
+<section class="card"><h2>Change history</h2>
+  {% for h in history %}<p class="muted">{{ h.timestamp | dt }} · {{ h.actor.name }} · {{ h.action }}</p>
+  {% else %}<p class="muted">No changes recorded.</p>{% endfor %}
+</section>
+{% endblock %}

@@ -1,10 +1,13 @@
 """Demo data. It is added automatically the first time the app runs (empty database)."""
-from datetime import datetime
+import random
+from datetime import datetime, timedelta
 from decimal import Decimal
 
+from config import POWER_KW
 from models import (db, User, Driver, SystemAdmin, Role, Vehicle, PaymentMethod,
-                    ChargingStation, Charger, ConnectorType as C, PowerType as P,
-                    StationStatus, ChargerStatus as S)
+                    ChargingStation, Charger, ChargingSession, Payment, PaymentStatus,
+                    Reservation, ReservationStatus as R, SessionStatus, ConnectorType as C,
+                    PowerType as P, StationStatus, ChargerStatus as S, cents)
 
 # Demo accounts only (also listed in README.md)
 ADMIN_PASSWORD = "Admin@12345"
@@ -32,7 +35,7 @@ STATIONS = [
 ]
 
 
-def seed_if_empty():
+def seed_if_empty(history=True):
     if User.query.first():
         return
 
@@ -67,4 +70,57 @@ def seed_if_empty():
                 status=status, lastSensorUpdate=datetime.now()))
         db.session.add(station)
 
+    db.session.commit()
+    if history:
+        seed_history()
+
+
+def seed_history(days=45):
+    """Sample past activity, so that the dashboard, trends and reports have data."""
+    random_ = random.Random(1350)
+    driver = Driver(name="Faisal History", email="history@chargespot.test", phone="0550000000")
+    driver.setPassword(DRIVER_PASSWORD)
+    driver.vehicle = Vehicle(plateNumber="HIS 1000", batteryCapacityKWh=Decimal("70"),
+                             connectorType=C.CCS2)
+    method = PaymentMethod(gatewayToken="tok_demo_9999", type="Mada", lastFour="9999")
+    driver.paymentMethods.append(method)
+    db.session.add(driver)
+    chargers = [c for c in Charger.query.all() if c.status != S.OUT_OF_SERVICE]
+    chargers.sort(key=lambda c: (c.station.name, c.connectorType.name))
+    now = datetime.now()
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    for back in range(days, -1, -1):
+        for number in range(random_.randint(5, 12)):
+            charger = random_.choice(chargers)
+            minutes = random_.choice([30, 45, 60, 90, 120])
+            if back:
+                start = midnight - timedelta(days=back) + timedelta(hours=7 + number)
+            else:  # today: sessions that already ended
+                start = max(midnight, now - timedelta(hours=number + 3))
+            outcome = random_.choices(
+                [R.COMPLETED, R.CANCELED_BY_DRIVER, R.CANCELED_NO_SHOW, R.CANCELED_BY_ADMIN],
+                weights=[80, 10, 7, 3])[0]
+            if back == 0:
+                if number > 3 or start + timedelta(minutes=minutes) >= now:
+                    continue
+                outcome = R.COMPLETED
+            reservation = Reservation(driver=driver, charger=charger, startTime=start,
+                                      estimatedDuration=timedelta(minutes=minutes),
+                                      status=outcome, createdAt=start - timedelta(hours=5))
+            db.session.add(reservation)
+            if outcome != R.COMPLETED:
+                continue
+            power = POWER_KW[charger.powerType.value]
+            energy = cents(Decimal(power * minutes) / 60 * Decimal(random_.randint(40, 95)) / 100)
+            energy = min(energy, Decimal("56"))
+            session = ChargingSession(
+                reservation=reservation, checkInTime=start,
+                endTime=start + timedelta(minutes=minutes), energyDeliveredKWh=energy,
+                status=SessionStatus.COMPLETED)
+            base, service = session.calculateCost()
+            db.session.add(Payment(
+                session=session, paymentMethod=method, baseAmount=base, serviceCharge=service,
+                totalAmount=session.totalCost, status=PaymentStatus.PAID,
+                transactionReference=f"TXN-DEMO-{back:02d}{number:02d}"))
     db.session.commit()

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Stations{% endblock %}
+{% block content %}
+<div class="row"><h1>Stations and Chargers</h1>
+  <a class="btn small" href="{{ url_for('admin.station_form') }}">Add New Station</a></div>
+<section class="card scroll"><table>
+  <thead><tr><th>Station</th><th>Address</th><th>GPS</th><th>Chargers</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for s in stations %}
+    <tr><td><a href="{{ url_for('admin.station', station_id=s.stationId) }}">{{ s.name }}</a></td>
+      <td>{{ s.streetAddress }}</td><td>{{ s.latitude }}, {{ s.longitude }}</td>
+      <td>{{ s.chargers | length }}</td><td>{{ badge(s.status) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></section>
+{% endblock %}

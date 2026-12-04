@@ -25,8 +25,7 @@
   {% if g.user %}
   <nav class="menu">
     {% if is_admin %}
-      <a href="{{ url_for('admin.dashboard') }}" class="{{ 'active' if request.endpoint == 'admin.dashboard' }}">Dashboard</a>
-      {% for key, section in admin_sections.items() %}
+      {% for key, section in admin_sections.items() if g.user.hasPermission(section[1]) %}
         <a href="{{ url_for('admin.' + key) }}" class="{{ 'active' if request.endpoint == 'admin.' + key }}">{{ section[0] }}</a>
       {% endfor %}
     {% else %}

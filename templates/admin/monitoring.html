@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Usage Monitoring{% endblock %}
+{% block content %}
+<h1>Utilization and Occupancy</h1>
+<form method="get" class="card inline">
+  <label>From <input type="date" name="start" value="{{ start or '' }}"></label>
+  <label>To <input type="date" name="end" value="{{ end or '' }}"></label>
+  <label>Minimum % <input name="low" value="{{ '%g' | format(low) }}"></label>
+  <label>Maximum % <input name="high" value="{{ '%g' | format(high) }}"></label>
+  <button class="btn small">Show</button>
+</form>
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+<p class="muted">Utilization: share of the period spent charging. Occupancy: share of the period booked by used reservations.</p>
+
+{% macro mark(value) %}
+  {% if value < low %}<span class="badge pending">▼ Under-used</span>
+  {% elif value > high %}<span class="badge failed">▲ Over-loaded</span>
+  {% else %}<span class="badge available">Normal</span>{% endif %}
+{% endmacro %}
+{% macro meter(value) %}<progress max="100" value="{{ value }}"></progress> {{ '%.1f' | format(value) }}%{% endmacro %}
+
+<section class="card scroll"><h2>By station</h2><table>
+  <thead><tr><th>Station</th><th>Chargers</th><th>Sessions</th><th>Utilization</th><th>Occupancy</th><th>Level</th></tr></thead>
+  <tbody>
+  {% for s in stations %}
+    <tr><td>{{ s.station.name }}</td><td>{{ s.chargers }}</td><td>{{ s.sessions }}</td>
+      <td>{{ meter(s.utilization) }}</td><td>{{ '%.1f' | format(s.occupancy) }}%</td><td>{{ mark(s.utilization) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></section>
+
+<section class="card scroll"><h2>By charger</h2><table>
+  <thead><tr><th>Station</th><th>Charger</th><th>Sessions</th><th>Utilization</th><th>Occupancy</th><th>Level</th></tr></thead>
+  <tbody>
+  {% for r in chargers %}
+    <tr><td>{{ r.charger.station.name }}</td><td>{{ r.charger.shortId }} {{ r.charger.connectorType.label }}</td>
+      <td>{{ r.sessions }}</td><td>{{ meter(r.utilization) }}</td><td>{{ '%.1f' | format(r.occupancy) }}%</td>
+      <td>{{ mark(r.utilization) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></section>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "macros.html" import field %}
+{% block title %}New Administrator{% endblock %}
+{% block content %}
+<h1>Add Administrator</h1>
+<form method="post" class="card form" novalidate>
+  {{ csrf_field() }}
+  {{ field('name', 'Full name', form.name, errors) }}
+  {{ field('email', 'E-mail', form.email, errors, 'email') }}
+  {{ field('phone', 'Phone number', form.phone, errors, 'tel') }}
+  <label>Role (exactly one) <select name="role"><option value="">Select…</option>
+    {% for r in roles %}<option value="{{ r.roleId }}" {{ 'selected' if form.role == r.roleId }}>{{ r.name }}</option>{% endfor %}</select></label>
+  {% if errors.role %}<p class="field-error">{{ errors.role }}</p>{% endif %}
+  {{ field('password', 'Password', '', errors, 'password') }}
+  {{ field('confirm', 'Confirm password', '', errors, 'password') }}
+  <button class="btn">Create</button>
+</form>
+{% endblock %}

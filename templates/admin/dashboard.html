@@ -3,12 +3,29 @@
 {% block content %}
 <h1>Dashboard</h1>
 <div class="stats">
-  {% for label, value in stats %}
-    <section class="card stat"><span class="number">{{ value }}</span><span class="muted">{{ label }}</span></section>
+  {% for key, text in [('active', 'Active stations'), ('sessions', 'Sessions completed today'),
+                       ('revenue', "Today's revenue (" ~ currency ~ ")"), ('out', 'Out of service / unknown')] %}
+    <a class="card stat link" href="{{ url_for('admin.detail', kind=key) }}">
+      <span class="number" id="stat-{{ key }}">{{ data[key] }}</span><span class="muted">{{ text }}</span></a>
   {% endfor %}
 </div>
+<form method="post" action="{{ url_for('admin.refresh_interval') }}" class="card inline">
+  {{ csrf_field() }}
+  <label>Update every (seconds) <input type="number" name="seconds" min="5" max="3600" value="{{ settings.refresh_seconds }}"></label>
+  <button class="btn small">Save</button>
+  <span class="muted" id="updated">Figures update without reloading the page.</span>
+</form>
 <section class="card">
   <h2>Your role: {{ g.user.role.name }}</h2>
   <p class="muted">Permissions: {{ g.user.role.permissions | join(', ') }}</p>
 </section>
+<script>
+  setInterval(async () => {
+    const response = await fetch("{{ url_for('admin.stats') }}", {redirect: "manual"});
+    if (!response.ok) { location.reload(); return; }   // the session expired
+    const data = await response.json();
+    for (const key in data) document.getElementById("stat-" + key).textContent = data[key];
+    document.getElementById("updated").textContent = "Last update: " + new Date().toLocaleTimeString();
+  }, {{ settings.refresh_seconds }} * 1000);
+</script>
 {% endblock %}

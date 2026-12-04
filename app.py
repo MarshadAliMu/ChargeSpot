@@ -36,7 +36,9 @@ def csrf_field():
 
 
 def create_app(config=None):
-    app = Flask(__name__)
+    # Keep the database next to this file, whatever folder the app is started from
+    app = Flask(__name__, instance_path=os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "instance"))
     os.makedirs(app.instance_path, exist_ok=True)
     app.config.update(
         SQLALCHEMY_DATABASE_URI="sqlite:///chargespot.db",
@@ -92,7 +94,7 @@ def create_app(config=None):
 
     with app.app_context():
         db.create_all()
-        seed_if_empty()
+        seed_if_empty(history=app.config.get("SEED_HISTORY", True))
     return app
 
 

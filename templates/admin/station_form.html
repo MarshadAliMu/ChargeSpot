@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros.html" import field %}
+{% block title %}Station{% endblock %}
+{% block content %}
+<h1>{{ 'Edit Station' if station else 'Add New Station' }}</h1>
+<form method="post" class="card form" novalidate>
+  {{ csrf_field() }}
+  {% if station %}<p class="muted">Station number: {{ station.stationId }} (cannot be changed)</p>{% endif %}
+  {{ field('name', 'Station name', form.name, errors) }}
+  {{ field('address', 'Street address', form.address, errors) }}
+  {{ field('latitude', 'GPS latitude', form.latitude, errors, hint='24.7136') }}
+  {{ field('longitude', 'GPS longitude', form.longitude, errors, hint='46.6753') }}
+  {% if station %}
+    <label>Status
+      <select name="status">
+        <option value="ACTIVE" {{ 'selected' if form.status == 'ACTIVE' }}>Active</option>
+        <option value="INACTIVE" {{ 'selected' if form.status == 'INACTIVE' }}>Inactive</option>
+      </select>
+    </label>
+    {% if errors.status %}<p class="field-error">{{ errors.status }}</p>{% endif %}
+  {% endif %}
+  <button class="btn">Submit</button>
+  <p><a href="{{ url_for('admin.stations') }}">Cancel</a></p>
+</form>
+{% endblock %}

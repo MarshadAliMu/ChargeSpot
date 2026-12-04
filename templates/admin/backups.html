@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Backups{% endblock %}
+{% block content %}
+<div class="row"><h1>Backup and Recovery</h1>
+  <form method="post">{{ csrf_field() }}<button class="btn small" name="action" value="create">Back Up Now</button></form></div>
+<p class="muted">A full backup also runs automatically once a day while the app is running.</p>
+<section class="card scroll"><table>
+  <thead><tr><th>Created</th><th>Type</th><th>Status</th><th>File</th><th>Actions</th></tr></thead>
+  <tbody>
+  {% for b in items %}
+    <tr><td>{{ b.createdAt | dt }}</td><td>{{ b.type.label }}</td><td>{{ badge(b.status) }}</td>
+      <td class="muted">{{ b.storageLocation.replace('\\', '/').split('/')[-1] }}</td>
+      <td>{% if b.status.name == 'SUCCESS' %}<form method="post" class="actions">{{ csrf_field() }}
+        <input type="hidden" name="backup" value="{{ b.backupId }}">
+        <button class="btn small" name="action" value="test">Test Recovery</button>
+        <label class="check"><input type="checkbox" name="confirm" value="1"> Confirm</label>
+        <button class="btn small danger" name="action" value="restore">Restore</button>
+      </form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No backups yet.</td></tr>{% endfor %}
+  </tbody>
+</table></section>
+{% endblock %}

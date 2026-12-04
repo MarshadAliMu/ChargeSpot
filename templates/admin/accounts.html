@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Accounts{% endblock %}
+{% block content %}
+<div class="row"><h1>Accounts and Roles</h1>
+  {% if g.user.hasPermission('manage_roles') %}<a class="btn small" href="{{ url_for('admin.new_admin') }}">Add Administrator</a>{% endif %}</div>
+{% for title, users in [('Drivers', drivers), ('Administrators', admins)] %}
+<section class="card scroll"><h2>{{ title }}</h2><table>
+  <thead><tr><th>Name</th><th>E-mail</th><th>Phone</th>{% if title == 'Administrators' %}<th>Role</th>{% endif %}<th>Status</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr><td><a href="{{ url_for('admin.account', user_id=u.userId) }}">{{ u.name }}</a></td><td>{{ u.email }}</td><td>{{ u.phone }}</td>
+      {% if title == 'Administrators' %}<td>{{ u.role.name }}</td>{% endif %}<td>{{ badge(u.accountStatus) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></section>
+{% endfor %}
+{% endblock %}

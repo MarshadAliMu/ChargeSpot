@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Account Detail{% endblock %}
+{% block content %}
+<h1>{{ user.name }} {{ badge(user.accountStatus) }}</h1>
+<p class="muted">{{ user.email }} · {{ user.phone }} · {{ 'Driver' if is_driver else 'Administrator: ' ~ user.role.name }}</p>
+
+{% if user.userId != g.user.userId and (is_driver or g.user.hasPermission('manage_roles')) %}
+  <form method="post" class="card inline">{{ csrf_field() }}
+    {% if user.accountStatus.name == 'ACTIVE' %}
+      <label>Reason <select name="reason"><option value="">Select a reason…</option>
+        {% for r in reasons %}<option>{{ r }}</option>{% endfor %}</select></label>
+      <button class="btn small danger" name="action" value="suspend">Suspend Account</button>
+    {% else %}
+      <button class="btn small" name="action" value="reinstate">Reinstate Account</button>
+    {% endif %}
+  </form>
+  {% if not is_driver and g.user.hasPermission('manage_roles') %}
+    <form method="post" class="card inline">{{ csrf_field() }}
+      <label>Role <select name="role">
+        {% for r in roles %}<option value="{{ r.roleId }}" {{ 'selected' if r.roleId == user.roleId }}>{{ r.name }}</option>{% endfor %}</select></label>
+      <button class="btn small" name="action" value="role">Change Role</button>
+    </form>
+  {% endif %}
+{% endif %}
+
+{% if is_driver %}
+  <section class="card"><h2>Reservations</h2>
+    {% for r in user.reservations | sort(attribute='startTime', reverse=true) %}
+      {% if loop.index <= 15 %}<p>{{ r.startTime | dt }} · {{ r.charger.station.name }} {{ badge(r.status) }}</p>{% endif %}
+    {% else %}<p class="muted">None.</p>{% endfor %}
+  </section>
+{% endif %}
+<section class="card"><h2>Account history</h2>
+  {% for h in history %}<p class="muted">{{ h.timestamp | dt }} · {{ h.actor.name }} · {{ h.action }}</p>
+  {% else %}<p class="muted">Nothing recorded.</p>{% endfor %}
+</section>
+{% endblock %}

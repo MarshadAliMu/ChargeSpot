@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}IoT Simulator{% endblock %}
+{% block content %}
+<h1>IoT Sensor Simulator</h1>
+<p class="muted">Each button sends one simulated sensor signal. Conflicts with reservations appear in the Out of Service page.</p>
+<div class="row">
+  <form method="post" class="card inline">{{ csrf_field() }}
+    <label>Show Unknown after (minutes without a signal)
+      <input type="number" name="minutes" min="1" value="{{ settings.sensor_timeout_minutes }}"></label>
+    <button class="btn small" name="action" value="timeout">Save</button></form>
+  <form method="post" class="card inline">{{ csrf_field() }}
+    <button class="btn small" name="action" value="heartbeat">Send signal from all working sensors</button></form>
+</div>
+<section class="card scroll"><table>
+  <thead><tr><th>Station</th><th>Charger</th><th>Status</th><th>Last signal</th><th>Send signal</th></tr></thead>
+  <tbody>
+  {% for c in chargers %}
+    <tr><td>{{ c.station.name }}</td><td>{{ c.shortId }} {{ c.connectorType.label }}</td><td>{{ badge(c.status) }}</td>
+      <td>{{ c.lastSensorUpdate | dt if c.lastSensorUpdate else 'never' }}</td>
+      <td><form method="post" class="actions">{{ csrf_field() }}
+        <input type="hidden" name="charger" value="{{ c.chargerId }}">
+        <button class="btn small" name="action" value="AVAILABLE">Available</button>
+        <button class="btn small" name="action" value="OCCUPIED">Occupied</button>
+        <button class="btn small danger" name="action" value="OUT_OF_SERVICE">Out of Service</button>
+        <button class="btn small outline" name="action" value="silent">Go silent</button>
+      </form></td></tr>
+  {% endfor %}
+  </tbody>
+</table></section>
+{% endblock %}
