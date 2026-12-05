@@ -626,6 +626,30 @@ td form { margin: 0; }
 .timeline li:last-child::after { display: none; }
 .code { display: inline-block; padding: 2px 8px; border-radius: 8px; background: var(--surface-2); font-family: ui-monospace, Consolas, monospace; font-size: .78rem; direction: ltr; }
 
+/* Driver: report a broken charger */
+.warn-note { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-fg); font-size: .86rem; font-weight: 600; }
+.report { padding-top: 10px; border-top: 1px dashed var(--line); }
+.report summary { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; cursor: pointer; list-style: none; }
+.report summary::-webkit-details-marker { display: none; }
+.report summary:hover, .report[open] summary { color: var(--bad-fg); }
+.report-form { display: grid; gap: 8px; margin-top: 12px; }
+.report-form .btn { justify-self: start; margin-top: 4px; }
+.report-link { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 16px; color: var(--muted); font-size: .88rem; }
+
+/* Driver: my impact (history page) */
+.impact-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 640px) { .impact-grid { grid-template-columns: repeat(4, 1fr); } }
+.impact-grid > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.impact-grid strong { font-family: var(--font-display); font-size: 1.35rem; }
+.impact-grid small { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.impact-grid .leaf { background: var(--accent); color: var(--accent-ink); }
+.impact-grid .leaf small { color: inherit; opacity: .75; }
+.months { display: flex; gap: 10px; height: 130px; margin: 18px 0 12px; }
+.month { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.month .bar { flex: 1; display: flex; align-items: flex-end; width: 100%; max-width: 46px; }
+.month b { width: 100%; min-height: 4px; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, var(--accent), var(--teal)); transform-origin: bottom; animation: grow-y .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.month > span:last-child { color: var(--muted); font-size: .75rem; }
+
 /* ---------- 7. Animations ---------- */
 /* Items of a .stagger list appear one after the other */
 .stagger > * { animation: rise .55s cubic-bezier(.2, .8, .2, 1) both; }

@@ -12,3 +12,7 @@ PAST_TOLERANCE_MINUTES = 5                 # time the driver may spend on the su
 POWER_KW = {"AC": 11, "DC": 50}
 SIM_MINUTES_PER_SECOND = 1                 # 1 real second = 1 minute of charging
 START_BATTERY_LEVEL = 0.20                 # the car arrives with 20% battery
+
+# "My impact" on the History page (rough averages, only to give the driver an idea)
+KWH_PER_KM = 0.18                          # an electric car uses about 0.18 kWh per km
+CO2_SAVED_KG_PER_KM = 0.07                 # petrol car about 0.17 kg CO2 per km, the grid about 0.10

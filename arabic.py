@@ -575,6 +575,34 @@ AR = {
     "Tick the confirmation box before restoring.": "علّم مربع التأكيد قبل الاسترجاع.",
     "The backup file was not found.": "ملف النسخة الاحتياطية غير موجود.",
     "Recovery test failed: the backup file is damaged.": "فشل اختبار الاسترجاع: ملف النسخة الاحتياطية تالف.",
+
+    # ---------- Report a broken charger ----------
+    "Report a problem with this charger": "الإبلاغ عن مشكلة في هذا الشاحن",
+    "Problem with the charger? Report it": "توجد مشكلة في الشاحن؟ أبلغ عنها",
+    "Send report": "إرسال البلاغ",
+    "Charger does not start": "الشاحن لا يبدأ الشحن",
+    "Cable or connector is damaged": "الكيبل أو الموصّل تالف",
+    "Screen or card reader does not work": "الشاشة أو قارئ البطاقات لا يعمل",
+    "Parking spot is blocked": "الموقف مغلق أو تشغله سيارة أخرى",
+    "Driver report: Charger does not start": "بلاغ سائق: الشاحن لا يبدأ الشحن",
+    "Driver report: Cable or connector is damaged": "بلاغ سائق: الكيبل أو الموصّل تالف",
+    "Driver report: Screen or card reader does not work": "بلاغ سائق: الشاشة أو قارئ البطاقات لا يعمل",
+    "Driver report: Parking spot is blocked": "بلاغ سائق: الموقف مغلق أو تشغله سيارة أخرى",
+    "Choose what is wrong with the charger.": "اختر المشكلة الموجودة في الشاحن.",
+    "Thank you. Your report was sent to the station team.": "شكراً لك. تم إرسال بلاغك إلى فريق المحطة.",
+    "A problem was reported. The station team will check it.": "تم الإبلاغ عن مشكلة في هذا الشاحن، وسيتحقق منها فريق المحطة.",
+
+    # ---------- My impact (history page) ----------
+    "My impact": "إحصائياتي",
+    "{n} sessions": "{n} جلسة",
+    "Energy charged": "الطاقة المشحونة",
+    "Total paid": "إجمالي المدفوع",
+    "Driving range added": "مسافة القيادة المضافة",
+    "CO₂ avoided": "انبعاثات CO₂ الموفَّرة",
+    "kg": "كجم",
+    "Energy charged in the last 6 months": "الطاقة المشحونة في آخر 6 أشهر",
+    "Favourite station: {name}": "محطتك المفضلة: {name}",
+    "Compared with a petrol car (estimate).": "مقارنةً بسيارة تعمل بالبنزين (تقدير).",
 }
 
 # Messages that contain changing values. (pattern, Arabic text with {0}, {1}...)

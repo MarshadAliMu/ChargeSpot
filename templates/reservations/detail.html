@@ -106,6 +106,10 @@
   </section>
 {% endif %}
 
+{% if item.status.name in ('CONFIRMED', 'CHECKED_IN') %}
+  <a class="report-link" href="{{ url_for('driver.station', station_id=item.charger.stationId, _anchor='c-' ~ item.charger.shortId) }}">{{ icon('flag', 16) }} {{ _('Problem with the charger? Report it') }}</a>
+{% endif %}
+
 {% if item.confirmations %}
   <h2 class="section-title">{{ icon('file', 18) }} {{ _('Confirmations') }}</h2>
   {% for c in item.confirmations | sort(attribute='generatedAt') %}

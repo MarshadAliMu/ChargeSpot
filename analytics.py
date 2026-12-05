@@ -213,6 +213,49 @@ def trend_table(data):
     return headers, rows
 
 
+# ---------- Busy hours (heatmap on the trends page) ----------
+WEEK = [(6, "Sunday"), (0, "Monday"), (1, "Tuesday"), (2, "Wednesday"), (3, "Thursday"),
+        (4, "Friday"), (5, "Saturday")]  # (Python weekday number, name); the week starts on Sunday
+
+
+def busy_hours(days):
+    """How many reservations start in each hour of each weekday: grid[weekday][hour]."""
+    since = datetime.now() - timedelta(days=days)
+    grid = [[0] * 24 for _ in range(7)]
+    for reservation in Reservation.query.filter(Reservation.startTime >= since):
+        grid[reservation.startTime.weekday()][reservation.startTime.hour] += 1
+    return grid
+
+
+# ---------- Driver statistics (history page) ----------
+def driver_impact(sessions):
+    """Totals of one driver's finished sessions, and the energy of the last 6 months."""
+    energy = sum(session.energyDeliveredKWh for session in sessions)
+    spent = sum(session.payment.totalAmount for session in sessions if paid(session))
+    km = energy / config.KWH_PER_KM
+
+    # The station the driver used most
+    names = [session.reservation.charger.station.name for session in sessions]
+    favourite = max(set(names), key=names.count) if names else None
+
+    # Energy per month, oldest month first
+    months = []
+    year, month = datetime.now().year, datetime.now().month
+    for _ in range(6):
+        months.insert(0, {"date": datetime(year, month, 1), "energy": 0})
+        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+    for session in sessions:
+        for item in months:
+            if (session.checkInTime.year, session.checkInTime.month) == (
+                    item["date"].year, item["date"].month):
+                item["energy"] += session.energyDeliveredKWh
+    top = max(item["energy"] for item in months) or 1
+
+    return {"count": len(sessions), "energy": energy, "spent": spent, "km": km,
+            "co2": km * config.CO2_SAVED_KG_PER_KM, "favourite": favourite,
+            "months": months, "top": top}
+
+
 # ---------- Export (UC-20) ----------
 def safe_cell(value):
     """Stop spreadsheet programs from running a text cell as a formula."""

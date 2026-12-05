@@ -4,6 +4,27 @@
 {% block content %}
 {{ page_head(_('History'), _('Your charging sessions, payments and receipts.')) }}
 
+{% if impact.count %}
+<section class="card impact">
+  <div class="card-head"><h2>{{ icon('leaf', 18) }} {{ _('My impact') }}</h2><span class="chip">{{ _('{n} sessions', n=impact.count) }}</span></div>
+  <div class="impact-grid">
+    <div><span class="muted">{{ _('Energy charged') }}</span><strong><span class="ltr" data-count>{{ '%.1f' | format(impact.energy) }}</span> <small>kWh</small></strong></div>
+    <div><span class="muted">{{ _('Total paid') }}</span><strong>{{ impact.spent | money }}</strong></div>
+    <div><span class="muted">{{ _('Driving range added') }}</span><strong><span class="ltr" data-count>{{ '%.0f' | format(impact.km) }}</span> <small>{{ _('km') }}</small></strong></div>
+    <div class="leaf"><span>{{ _('CO₂ avoided') }}</span><strong><span class="ltr" data-count>{{ '%.1f' | format(impact.co2) }}</span> <small>{{ _('kg') }}</small></strong></div>
+  </div>
+  <div class="months" role="img" aria-label="{{ _('Energy charged in the last 6 months') }}">
+    {% for m in impact.months %}
+      <div class="month" style="--i: {{ loop.index0 }}" title="{{ m.energy | kwh }}">
+        <span class="bar"><b style="height: {{ m.energy / impact.top * 100 }}%"></b></span><span>{{ m.date | month }}</span>
+      </div>
+    {% endfor %}
+  </div>
+  <p class="muted">{{ icon('pin', 15) }} {{ _('Favourite station: {name}', name=impact.favourite) }} ·
+    {{ _('Compared with a petrol car (estimate).') }}</p>
+</section>
+{% endif %}
+
 <h2 class="section-title">{{ icon('bolt', 18) }} {{ _('Charging sessions and payments') }}</h2>
 {% for s in sessions %}
   <a class="card link-card res-card" href="{{ url_for('reservations.detail', reservation_id=s.reservationId) }}">

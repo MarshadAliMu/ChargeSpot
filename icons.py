@@ -48,6 +48,15 @@ PATHS = {
     "trash": '<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>',
     "refresh": '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
     "sliders": '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    "flag": '<path d="M5 22V3"/><path d="M5 4h13l-2.5 4.5L18 13H5"/>',
+    "leaf": '<path d="M5 21c0-9.5 5.5-15.5 16-17-1 10.5-7 16.5-16 17z"/><path d="m5 21 9-9"/>',
+    "locate": '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>'
+              '<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    "map": '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+    "qr": '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>'
+          '<rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/>',
+    "printer": '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+    "phone": '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
 }
 
 

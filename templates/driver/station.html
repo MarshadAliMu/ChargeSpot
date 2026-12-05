@@ -2,12 +2,12 @@
 {% from "macros.html" import badge, page_head, empty %}
 {% block title %}{{ station.name }}{% endblock %}
 {% block content %}
-{{ page_head(station.name, station.streetAddress ~ ' · ' ~ _('{km} km away', km='%.1f' | format(distance)), url_for('driver.stations')) }}
+{{ page_head(station.name, station.streetAddress ~ ' · ' ~ _('{km} km away', km='%.1f' | format(distance)), url_for('driver.stations', location=place)) }}
 
 <div class="stagger">
   {% for charger in chargers %}
     {% set fits = g.user.vehicle and g.user.vehicle.connectorType == charger.connectorType %}
-    <section class="card charger-card {{ 'fits' if fits }}">
+    <section class="card charger-card {{ 'fits' if fits }}" id="c-{{ charger.shortId }}">
       <div class="charger-top">
         <span class="plug-icon">{{ icon('plug', 22) }}</span>
         <div class="grow">
@@ -20,6 +20,9 @@
         <span class="price"><strong>{{ charger.pricePerKWh | money }}</strong> <span class="muted">/ kWh</span></span>
         {% if fits %}<span class="chip lime">{{ icon('check', 14) }} {{ _('Fits my car') }}</span>{% endif %}
       </div>
+      {% if charger.openIssues %}
+        <p class="warn-note">{{ icon('alert', 16) }} {{ _('A problem was reported. The station team will check it.') }}</p>
+      {% endif %}
       {% if booked[charger.chargerId] %}
         <div class="booked">
           <span class="muted">{{ _('Booked:') }}</span>
@@ -31,6 +34,18 @@
       {% if charger.status.name != 'UNKNOWN' %}
         <a class="btn {{ '' if fits else 'outline' }} block" href="{{ url_for('reservations.new', charger_id=charger.chargerId) }}">{{ icon('calendar', 18) }} {{ _('Reserve') }}</a>
       {% endif %}
+
+      {# Report a broken charger: the report goes to the admin's Out of Service page #}
+      <details class="report">
+        <summary>{{ icon('flag', 15) }} {{ _('Report a problem with this charger') }}</summary>
+        <form method="post" class="report-form" action="{{ url_for('driver.report_problem', charger_id=charger.chargerId) }}">
+          {{ csrf_field() }}<input type="hidden" name="location" value="{{ place }}">
+          {% for problem in problems %}
+            <label class="check"><input type="radio" name="problem" value="{{ problem }}" required> {{ _(problem) }}</label>
+          {% endfor %}
+          <button class="btn small soft-danger">{{ icon('flag', 15) }} {{ _('Send report') }}</button>
+        </form>
+      </details>
     </section>
   {% else %}
     {{ empty('plug', _('No charger is in service at this station.')) }}
