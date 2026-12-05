@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% from "macros.html" import empty, error_text %}
 {% block title %}{{ _('Stations') }}{% endblock %}
+{# The map library (Leaflet) and the map pictures (OpenStreetMap) come from the internet #}
+{% block head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" defer></script>
+{% endblock %}
 {% block content %}
 <header class="page-head">
   <div>
@@ -11,11 +16,17 @@
 
 <form method="get" class="card">
   <div class="form-grid">
-    <label class="field"><span>{{ icon('pin', 16) }} {{ _('My location (simulated GPS)') }}</span>
-      <select name="location" data-autosubmit>
-        {% for key, value in locations.items() %}<option value="{{ key }}" {{ 'selected' if key == place }}>{{ _(value[0]) }}</option>{% endfor %}
-      </select>
-    </label>
+    <div class="field full"><label for="location">{{ icon('pin', 16) }} {{ _('My location (simulated GPS)') }}</label>
+      <div class="locate-row">
+        <select id="location" name="location" data-autosubmit>
+          {% if session.gps %}<option value="gps" {{ 'selected' if place == 'gps' }}>{{ _('My real location (GPS)') }}</option>{% endif %}
+          {% for key, value in locations.items() %}<option value="{{ key }}" {{ 'selected' if key == place }}>{{ _(value[0]) }}</option>{% endfor %}
+        </select>
+        <button type="button" class="btn outline locate-btn" data-locate="gps-form"
+                data-error="{{ _('Your browser did not share your location. Choose a place from the list.') }}"
+                title="{{ _('Use my real location') }}" aria-label="{{ _('Use my real location') }}">{{ icon('locate', 18) }}</button>
+      </div>
+    </div>
     <label class="field"><span>{{ icon('plug', 16) }} {{ _('Connector') }}</span>
       <select name="connector">
         <option value="">{{ _('Any') }}</option>
@@ -37,10 +48,31 @@
   </div>
 </form>
 
+{# Sent by static/app.js after the browser gives the real position #}
+<form method="post" id="gps-form" action="{{ url_for('driver.real_location') }}" hidden>
+  {{ csrf_field() }}<input type="hidden" name="lat"><input type="hidden" name="lng">
+</form>
+
+{% if results %}
+<section class="card map-card">
+  <div class="map" dir="ltr" data-map data-lat="{{ me[0] }}" data-lng="{{ me[1] }}"
+       data-me="{{ _('You are here') }}" data-open="{{ _('Open station') }}"
+       aria-label="{{ _('Map of the stations') }}">
+    <p class="map-off">{{ icon('map', 28) }}<span>{{ _('The map needs an internet connection.') }}</span></p>
+  </div>
+  <div class="legend map-legend">
+    <span><i class="pin-free"></i>{{ _('Has a free charger') }}</span>
+    <span><i class="pin-busy"></i>{{ _('All chargers busy') }}</span>
+    <span><i class="pin-me"></i>{{ _('You are here') }}</span>
+  </div>
+</section>
+{% endif %}
+
 <div class="stagger">
   {% for station, distance, chargers in results %}
     {% set free = chargers | selectattr('status.name', 'equalto', 'AVAILABLE') | list | length %}
-    <a class="card link-card station-card" href="{{ url_for('driver.station', station_id=station.stationId, location=place) }}">
+    <a class="card link-card station-card" href="{{ url_for('driver.station', station_id=station.stationId, location=place) }}"
+       data-lat="{{ station.latitude }}" data-lng="{{ station.longitude }}" data-free="{{ free }}">
       <div class="station-top">
         <span class="station-icon">{{ icon('bolt', 22) }}</span>
         <div class="grow"><h3>{{ station.name }}</h3><p class="muted">{{ station.streetAddress }}</p></div>

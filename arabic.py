@@ -603,6 +603,24 @@ AR = {
     "Energy charged in the last 6 months": "الطاقة المشحونة في آخر 6 أشهر",
     "Favourite station: {name}": "محطتك المفضلة: {name}",
     "Compared with a petrol car (estimate).": "مقارنةً بسيارة تعمل بالبنزين (تقدير).",
+
+    # ---------- Stations map and real location ----------
+    "My real location (GPS)": "موقعي الحقيقي (GPS)",
+    "Use my real location": "استخدم موقعي الحقيقي",
+    "Your browser did not share your location. Choose a place from the list.": "لم يشارك المتصفح موقعك. اختر مكاناً من القائمة.",
+    "Your location could not be read. Choose a place from the list.": "تعذّرت قراءة موقعك. اختر مكاناً من القائمة.",
+    "You are here": "أنت هنا",
+    "Open station": "فتح المحطة",
+    "Map of the stations": "خريطة المحطات",
+    "The map needs an internet connection.": "الخريطة تحتاج اتصالاً بالإنترنت.",
+    "Has a free charger": "يوجد شاحن متاح",
+    "All chargers busy": "كل الشواحن مشغولة",
+
+    # ---------- Install as an app ----------
+    "Install app": "تثبيت التطبيق",
+    "You are offline": "لا يوجد اتصال بالإنترنت",
+    "Check your internet connection, then try again.": "تحقّق من اتصالك بالإنترنت ثم حاول مرة أخرى.",
+    "Try again": "حاول مرة أخرى",
 }
 
 # Messages that contain changing values. (pattern, Arabic text with {0}, {1}...)

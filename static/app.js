@@ -1,4 +1,5 @@
-/* ChargeSpot: small behaviours for the pages (plain JavaScript, no library).
+/* ChargeSpot: small behaviours for the pages (plain JavaScript; only the stations map
+   and the QR codes page load a small library from the internet).
    Each part looks for HTML elements with a data-... attribute, so a page only
    needs to add that attribute to use it. */
 (function () {
@@ -146,4 +147,81 @@
         });
     }, seconds * 1000);
   }
+
+  // 10. Stations map. Leaflet (a map library) draws the OpenStreetMap pictures.
+  //     The stations are read from the station cards under the map.
+  //     "load" waits for leaflet.js; without internet the map keeps its message.
+  window.addEventListener("load", function () {
+    var box = document.querySelector("[data-map]");
+    if (!box || !window.L) return;
+    box.innerHTML = "";
+    var map = L.map(box, { scrollWheelZoom: false });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    var me = [parseFloat(box.getAttribute("data-lat")), parseFloat(box.getAttribute("data-lng"))];
+    var points = [me];
+    L.marker(me, { icon: L.divIcon({ className: "map-me", html: "<span></span>", iconSize: [18, 18] }) })
+      .addTo(map).bindPopup(box.getAttribute("data-me"));
+
+    each(".station-card[data-lat]", function (card) {
+      var place = [parseFloat(card.getAttribute("data-lat")), parseFloat(card.getAttribute("data-lng"))];
+      var state = card.getAttribute("data-free") === "0" ? "busy" : "free";
+      var pin = L.divIcon({ className: "map-pin " + state, html: "<span></span>",
+                            iconSize: [26, 26], iconAnchor: [13, 32], popupAnchor: [0, -30] });
+      // The popup is built from text (never HTML), so a station name cannot add code
+      var popup = document.createElement("div");
+      popup.className = "map-popup";
+      var name = document.createElement("strong");
+      name.textContent = card.querySelector("h3").textContent;
+      var free = document.createElement("span");
+      free.textContent = card.querySelector(".avail").textContent;
+      var link = document.createElement("a");
+      link.href = card.href;
+      link.textContent = box.getAttribute("data-open");
+      popup.append(name, free, link);
+      L.marker(place, { icon: pin }).addTo(map).bindPopup(popup);
+      points.push(place);
+    });
+    map.fitBounds(points, { padding: [40, 40], maxZoom: 14 });
+  });
+
+  // 11. "Use my real location": the browser asks the user, then the position is sent.
+  each("[data-locate]", function (button) {
+    button.addEventListener("click", function () {
+      var form = document.getElementById(button.getAttribute("data-locate"));
+      function failed() {
+        button.classList.remove("is-loading");
+        window.alert(button.getAttribute("data-error"));
+      }
+      if (!navigator.geolocation) { failed(); return; }
+      button.classList.add("is-loading");
+      navigator.geolocation.getCurrentPosition(function (position) {
+        form.elements.lat.value = position.coords.latitude.toFixed(5);
+        form.elements.lng.value = position.coords.longitude.toFixed(5);
+        form.submit();
+      }, failed, { enableHighAccuracy: true, timeout: 15000 });
+    });
+  });
+
+  // 12. Install on the phone like an app. The service worker (sw.js) only works on
+  //     localhost or HTTPS. The "Install app" button appears when the browser allows it.
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("/sw.js").catch(function () { /* not important */ });
+  }
+  var installEvent = null;
+  window.addEventListener("beforeinstallprompt", function (event) {
+    event.preventDefault();          // show our own button instead of the browser's banner
+    installEvent = event;
+    each("[data-install]", function (button) { button.hidden = false; });
+  });
+  each("[data-install]", function (button) {
+    button.addEventListener("click", function () {
+      if (!installEvent) return;
+      installEvent.prompt();
+      installEvent = null;
+      button.hidden = true;
+    });
+  });
 })();

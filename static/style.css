@@ -61,6 +61,7 @@
 
 /* ---------- 2. Base ---------- */
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   min-height: 100vh;
@@ -315,7 +316,7 @@ a:hover { text-decoration: underline; }
 .form-stack { display: grid; gap: 16px; }
 .form-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; }
 .field { display: grid; gap: 6px; margin: 0; border: 0; padding: 0; min-width: 0; }
-.field > span, .field > legend { display: flex; align-items: center; gap: 6px; padding: 0; font-size: .86rem; font-weight: 600; color: var(--ink-2); }
+.field > span, .field > label, .field > legend { display: flex; align-items: center; gap: 6px; padding: 0; font-size: .86rem; font-weight: 600; color: var(--ink-2); }
 .field > legend { margin-bottom: 8px; }
 input, select {
   width: 100%; min-height: 46px; padding: 10px 14px;
@@ -518,7 +519,7 @@ td form { margin: 0; }
 .dot.occupied { background: var(--info-fg); opacity: 1; }
 .avail { font-weight: 700; color: var(--ok-fg); font-size: .9rem; }
 .avail.none { color: var(--bad-fg); }
-.charger-card { display: grid; gap: 14px; }
+.charger-card { display: grid; gap: 14px; scroll-margin-top: 90px; }
 .charger-card.fits { border-color: var(--accent-2); }
 .charger-top { display: flex; align-items: center; gap: 12px; }
 .price strong { font-family: var(--font-display); font-size: 1.25rem; }
@@ -649,6 +650,33 @@ td form { margin: 0; }
 .month .bar { flex: 1; display: flex; align-items: flex-end; width: 100%; max-width: 46px; }
 .month b { width: 100%; min-height: 4px; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, var(--accent), var(--teal)); transform-origin: bottom; animation: grow-y .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
 .month > span:last-child { color: var(--muted); font-size: .75rem; }
+
+/* Driver: stations map (Leaflet) and "use my real location" */
+.field.full { grid-column: 1 / -1; }
+.locate-row { display: flex; gap: 8px; }
+.locate-row select { flex: 1; min-width: 0; }
+.locate-btn { flex: none; width: 48px; padding: 0; }
+.map-card { padding: 8px; }
+.map { position: relative; z-index: 0; height: 300px; overflow: hidden; border-radius: 14px; background: var(--surface-2); }
+@media (min-width: 900px) { .map { height: 380px; } }
+.map-off { display: grid; place-items: center; align-content: center; gap: 8px; height: 100%; margin: 0; padding: 20px; color: var(--muted); text-align: center; }
+.map-legend { padding: 10px 8px 4px; }
+.map-legend .pin-free { background: #17a35a; }
+.map-legend .pin-busy { background: #d92d20; }
+.map-legend .pin-me { background: #2563eb; border-radius: 50%; }
+.map-pin span { display: block; width: 26px; height: 26px; border: 3px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 4px 10px rgba(0, 0, 0, .35); }
+.map-pin.free span { background: #17a35a; }
+.map-pin.busy span { background: #d92d20; }
+.map-me span { display: block; width: 18px; height: 18px; border: 3px solid #fff; border-radius: 50%; background: #2563eb; box-shadow: 0 0 0 6px rgba(37, 99, 235, .25); }
+[data-theme="dark"] .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }
+.map .leaflet-popup-content-wrapper, .map .leaflet-popup-tip { background: var(--surface); color: var(--ink); }
+.map .leaflet-popup-content { margin: 12px 14px; font-family: var(--font); font-size: .86rem; line-height: 1.5; }
+.map-popup strong, .map-popup span { display: block; }
+.map-popup a { display: inline-block; margin-top: 6px; font-weight: 700; }
+
+/* Offline page (installed app without internet) */
+.offline { display: grid; place-items: center; min-height: 100vh; max-width: 480px; }
+.offline .empty img { margin-bottom: 12px; }
 
 /* ---------- 7. Animations ---------- */
 /* Items of a .stagger list appear one after the other */

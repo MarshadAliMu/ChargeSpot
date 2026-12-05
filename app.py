@@ -115,6 +115,18 @@ def create_app(config=None):
     def index():
         return redirect(url_for(auth.home_endpoint()))
 
+    # Install on the phone like an app (manifest.json in the static folder)
+    @app.route("/sw.js")
+    def service_worker():
+        """Served from the root address, so it can work for every page of the site."""
+        response = app.send_static_file("sw.js")
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    @app.route("/offline")
+    def offline():
+        return render_template("offline.html")
+
     @app.errorhandler(400)
     @app.errorhandler(403)
     @app.errorhandler(404)

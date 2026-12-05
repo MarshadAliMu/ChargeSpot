@@ -1,0 +1,24 @@
+{# Saved on the phone by static/sw.js and shown when there is no internet #}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ text_direction }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ _('You are offline') }} · ChargeSpot</title>
+  <script>
+    try { document.documentElement.setAttribute("data-theme", localStorage.getItem("cs-theme") ||
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")); } catch (error) {}
+  </script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="page offline">
+    <section class="card empty">
+      <img src="/static/logo.svg" alt="" width="64" height="64">
+      <h1>{{ _('You are offline') }}</h1>
+      <p>{{ _('Check your internet connection, then try again.') }}</p>
+      <button type="button" class="btn" onclick="location.reload()">{{ _('Try again') }}</button>
+    </section>
+  </main>
+</body>
+</html>

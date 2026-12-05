@@ -1,5 +1,9 @@
 {# Language and light/dark buttons, shown at the top of every page #}
 {% set other = 'en' if lang == 'ar' else 'ar' %}
+{# Shown by static/app.js only when the browser can install the site as an app #}
+<button type="button" class="tool-btn" data-install hidden title="{{ _('Install app') }}">
+  {{ icon('phone', 18) }}<span>{{ _('Install app') }}</span>
+</button>
 <a class="tool-btn" href="{{ url_for('set_language', code=other, next=request.full_path) }}" lang="{{ other }}"
    title="{{ 'English' if other == 'en' else 'العربية' }}">
   {{ icon('globe', 18) }}<span>{{ 'English' if other == 'en' else 'العربية' }}</span>
