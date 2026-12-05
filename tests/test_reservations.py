@@ -1,7 +1,6 @@
 """UC-06 to UC-13: reserve, manage, no-show, check in, pay, confirmations and history."""
 import threading
 from datetime import datetime, timedelta
-from decimal import Decimal
 
 import scheduler
 from models import (db, ChargerStatus, ConfirmationType, DigitalConfirmation, DomainError,
@@ -148,9 +147,8 @@ class ChargingTests(BaseTest):
     def test_29_cost(self):
         """TC-29 | UC-10, UC-11 | Cost = kWh x price per kWh + service charge."""
         session = self.charge()
-        expected = (session.energyDeliveredKWh * Decimal("1.60")).quantize(
-            Decimal("0.01"), "ROUND_HALF_UP") + Decimal("2.00")
-        self.assertEqual(session.totalCost, expected)
+        base = round(session.energyDeliveredKWh * 1.60, 2)
+        self.assertAlmostEqual(session.totalCost, base + 2.00, places=2)
         self.assertEqual(self.charger().status, ChargerStatus.AVAILABLE)
 
     def test_30_full_battery(self):
@@ -163,7 +161,7 @@ class ChargingTests(BaseTest):
         reservation.session.checkInTime = datetime.now() - timedelta(seconds=100)
         db.session.commit()
         scheduler.run_jobs()
-        self.assertEqual(Reservation.query.one().session.energyDeliveredKWh, Decimal("60"))
+        self.assertEqual(Reservation.query.one().session.energyDeliveredKWh, 60)
 
     def test_31_payment(self):
         """TC-31 | UC-11, UC-12 | Payment succeeds and sends a confirmation."""
@@ -185,6 +183,30 @@ class ChargingTests(BaseTest):
                          {"method": self.method("0000").paymentMethodId})
         self.assertIn("declined", page)
         self.assertEqual(Reservation.query.one().session.payment.status, PaymentStatus.FAILED)
+
+    def test_54_pay_twice_at_once(self):
+        """TC-54 | UC-11 | Pressing Pay several times at once charges only one time."""
+        self.charge()
+        method = self.method().paymentMethodId
+        url, statuses = self.url + "/pay", []
+        gate = threading.Barrier(3)
+        clients = [self.driver() for _ in range(3)]  # three browser tabs, logged in
+
+        def press_pay(client):
+            with client.session_transaction() as session:
+                session["csrf"] = "token"
+            gate.wait()
+            response = client.post(url, data={"method": method, "csrf_token": "token"})
+            statuses.append(response.status_code)
+
+        threads = [threading.Thread(target=press_pay, args=(c,)) for c in clients]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        db.session.expire_all()
+        self.assertEqual(statuses, [302, 302, 302])
+        self.assertEqual(DigitalConfirmation.query.filter_by(type=ConfirmationType.PAYMENT).count(), 1)
 
     def test_33_history(self):
         """TC-33 | UC-13 | The history shows sessions, payments and confirmations."""

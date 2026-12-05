@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ text_direction }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{% endblock %} · ChargeSpot</title>
+  <script>
+    // Choose light or dark before the page is drawn, so the colours do not flash
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem("cs-theme"); } catch (error) {}
+      if (!theme) theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% block body %}{% endblock %}
+
+  <div class="toasts" aria-live="polite">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="toast {{ category }}" role="alert">
+        <span class="toast-icon">{{ icon('check' if category == 'success' else 'alert') }}</span>
+        <p>{{ _(message) }}</p>
+        <button type="button" class="toast-close" aria-label="{{ _('Close') }}">{{ icon('x', 16) }}</button>
+      </div>
+    {% endfor %}
+  </div>
+</body>
+</html>

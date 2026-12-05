@@ -1,18 +1,22 @@
 {% extends "base.html" %}
-{% from "macros.html" import field %}
-{% block title %}New Administrator{% endblock %}
+{% from "macros.html" import field, page_head, error_text %}
+{% block title %}{{ _('New Administrator') }}{% endblock %}
 {% block content %}
-<h1>Add Administrator</h1>
-<form method="post" class="card form" novalidate>
+{{ page_head(_('Add Administrator'), _('Each administrator has exactly one role.'), url_for('admin.accounts')) }}
+<form method="post" class="card form-stack" style="max-width: 620px" novalidate>
   {{ csrf_field() }}
-  {{ field('name', 'Full name', form.name, errors) }}
-  {{ field('email', 'E-mail', form.email, errors, 'email') }}
-  {{ field('phone', 'Phone number', form.phone, errors, 'tel') }}
-  <label>Role (exactly one) <select name="role"><option value="">Select…</option>
-    {% for r in roles %}<option value="{{ r.roleId }}" {{ 'selected' if form.role == r.roleId }}>{{ r.name }}</option>{% endfor %}</select></label>
-  {% if errors.role %}<p class="field-error">{{ errors.role }}</p>{% endif %}
-  {{ field('password', 'Password', '', errors, 'password') }}
-  {{ field('confirm', 'Confirm password', '', errors, 'password') }}
-  <button class="btn">Create</button>
+  {{ field('name', _('Full name'), form.name, errors) }}
+  {{ field('email', _('E-mail'), form.email, errors, 'email', direction='ltr') }}
+  {{ field('phone', _('Phone number'), form.phone, errors, 'tel', direction='ltr') }}
+  <label class="field {{ 'has-error' if errors.role }}"><span>{{ _('Role (exactly one)') }}</span>
+    <select name="role"><option value="">{{ _('Select…') }}</option>
+      {% for r in roles %}<option value="{{ r.roleId }}" {{ 'selected' if form.role == r.roleId }}>{{ _(r.name) }}</option>{% endfor %}</select>
+    {{ error_text(errors, 'role') }}
+  </label>
+  <div class="form-grid">
+    {{ field('password', _('Password'), '', errors, 'password', direction='ltr') }}
+    {{ field('confirm', _('Confirm password'), '', errors, 'password', direction='ltr') }}
+  </div>
+  <button class="btn">{{ icon('check', 18) }} {{ _('Create') }}</button>
 </form>
 {% endblock %}

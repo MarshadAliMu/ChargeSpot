@@ -9,6 +9,9 @@ Abdullah Abdulrahman Bintalb, Faisal Abdulaziz Alhassoun.
 Drivers search for stations, reserve a charger, check in, charge and pay (mobile-friendly
 pages). System admins manage stations, chargers, accounts, reports and backups (web dashboard).
 
+The interface is available in **English and Arabic** (right-to-left), with a **light and dark
+mode**. Use the buttons at the top of every page; the choices are remembered.
+
 ## How to run
 
 You need Python 3.10 or newer (developed and tested with Python 3.15 on Windows).
@@ -23,7 +26,7 @@ Then open http://127.0.0.1:5000. Press `Ctrl+C` to stop.
 
 If `pip` is not recognized, use `python -m pip install -r requirements.txt`.
 
-The database (`instance/chargespot.db`) is created with demo data on the first run,
+The database (`instance/chargespot_data.db`) is created with demo data on the first run,
 including 45 days of sample history. **To reset the data** (for example before a
 presentation), stop the app, delete that file and start again.
 
@@ -93,7 +96,8 @@ for 15 minutes.
 python -m unittest -v -b
 ```
 
-52 automated tests (TC-01 to TC-52) cover the use cases. Each test uses its own temporary
+54 automated tests (TC-01 to TC-54) cover the use cases, the Arabic interface and
+paying twice at the same moment. Each test uses its own temporary
 database, so your data is not changed.
 
 ## Project structure
@@ -108,7 +112,10 @@ database, so your data is not changed.
 | `adapters.py` | Simulated external services |
 | `config.py`, `settings.py` | Fixed business rules, and values the admin can change |
 | `seed.py` | Demo data |
-| `templates/`, `static/` | HTML pages and style sheet |
+| `translations.py`, `arabic.py` | English / Arabic interface, and how money and dates are written |
+| `icons.py` | Small SVG icons used in the pages |
+| `templates/` | HTML pages (Jinja) |
+| `static/style.css`, `static/app.js` | Design (light and dark colours, animations) and small page behaviours |
 | `tests/` | Automated tests |
 
 Architecture: layered client-server. Presentation (`templates`), security and routing
@@ -122,3 +129,5 @@ background processing (`scheduler.py`), data (SQLite through SQLAlchemy).
 - Local run uses HTTP, not HTTPS. Use only made-up card numbers.
 - Backups are stored locally in `instance/backups` and are not encrypted.
 - This is a development server for the course demonstration, not for production.
+- The fonts are loaded from Google Fonts; without internet the pages use the system font.
+- Exported PDF and CSV reports are in English.

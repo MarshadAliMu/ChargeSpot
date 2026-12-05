@@ -1,13 +1,12 @@
 """Demo data. It is added automatically the first time the app runs (empty database)."""
 import random
 from datetime import datetime, timedelta
-from decimal import Decimal
 
 from config import POWER_KW
 from models import (db, User, Driver, SystemAdmin, Role, Vehicle, PaymentMethod,
                     ChargingStation, Charger, ChargingSession, Payment, PaymentStatus,
                     Reservation, ReservationStatus as R, SessionStatus, ConnectorType as C,
-                    PowerType as P, StationStatus, ChargerStatus as S, cents)
+                    PowerType as P, StationStatus, ChargerStatus as S)
 
 # Demo accounts only (also listed in README.md)
 ADMIN_PASSWORD = "Admin@12345"
@@ -39,8 +38,10 @@ def seed_if_empty(history=True):
     if User.query.first():
         return
 
-    roles = {name: Role(name=name, permissions=perms) for name, perms in ROLES.items()}
-    db.session.add_all(roles.values())
+    roles = {}
+    for role_name, permissions in ROLES.items():
+        roles[role_name] = Role(name=role_name, permissions=permissions)
+        db.session.add(roles[role_name])
 
     for name, email, role in [("Sara Admin", "admin@chargespot.test", "Super Admin"),
                               ("Omar Operator", "operator@chargespot.test", "Station Operator"),
@@ -54,7 +55,7 @@ def seed_if_empty(history=True):
             ("Noura Driver", "driver2@chargespot.test", "XYZ 5678", "60", C.TYPE2, "1111")]:
         driver = Driver(name=name, email=email, phone="0550000000")
         driver.setPassword(DRIVER_PASSWORD)
-        driver.vehicle = Vehicle(plateNumber=plate, batteryCapacityKWh=Decimal(battery),
+        driver.vehicle = Vehicle(plateNumber=plate, batteryCapacityKWh=float(battery),
                                  connectorType=connector)
         driver.paymentMethods.append(PaymentMethod(
             gatewayToken=f"tok_demo_{last_four}", type="Credit Card", lastFour=last_four))
@@ -66,7 +67,7 @@ def seed_if_empty(history=True):
             status=StationStatus.ACTIVE if chargers else StationStatus.INACTIVE)
         for connector, power, price, status in chargers:
             station.chargers.append(Charger(
-                connectorType=connector, powerType=power, pricePerKWh=Decimal(price),
+                connectorType=connector, powerType=power, pricePerKWh=float(price),
                 status=status, lastSensorUpdate=datetime.now()))
         db.session.add(station)
 
@@ -75,18 +76,22 @@ def seed_if_empty(history=True):
         seed_history()
 
 
+def sort_key(charger):
+    return charger.station.name, charger.connectorType.name
+
+
 def seed_history(days=45):
     """Sample past activity, so that the dashboard, trends and reports have data."""
     random_ = random.Random(1350)
     driver = Driver(name="Faisal History", email="history@chargespot.test", phone="0550000000")
     driver.setPassword(DRIVER_PASSWORD)
-    driver.vehicle = Vehicle(plateNumber="HIS 1000", batteryCapacityKWh=Decimal("70"),
+    driver.vehicle = Vehicle(plateNumber="HIS 1000", batteryCapacityKWh=70,
                              connectorType=C.CCS2)
     method = PaymentMethod(gatewayToken="tok_demo_9999", type="Mada", lastFour="9999")
     driver.paymentMethods.append(method)
     db.session.add(driver)
-    chargers = [c for c in Charger.query.all() if c.status != S.OUT_OF_SERVICE]
-    chargers.sort(key=lambda c: (c.station.name, c.connectorType.name))
+    chargers = Charger.query.filter(Charger.status != S.OUT_OF_SERVICE).all()
+    chargers.sort(key=sort_key)  # same order every time
     now = datetime.now()
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -112,8 +117,9 @@ def seed_history(days=45):
             if outcome != R.COMPLETED:
                 continue
             power = POWER_KW[charger.powerType.value]
-            energy = cents(Decimal(power * minutes) / 60 * Decimal(random_.randint(40, 95)) / 100)
-            energy = min(energy, Decimal("56"))
+            used_part = random_.randint(40, 95) / 100  # cars do not charge all the time
+            energy = round(power * minutes / 60 * used_part, 2)
+            energy = min(energy, 56)
             session = ChargingSession(
                 reservation=reservation, checkInTime=start,
                 endTime=start + timedelta(minutes=minutes), energyDeliveredKWh=energy,

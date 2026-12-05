@@ -1,39 +1,64 @@
 {% extends "base.html" %}
-{% block title %}Stations{% endblock %}
+{% from "macros.html" import empty, error_text %}
+{% block title %}{{ _('Stations') }}{% endblock %}
 {% block content %}
-<h1>Find a Station</h1>
-<form method="get" class="card filters">
-  <label>My location (simulated GPS)
-    <select name="location">
-      {% for key, value in locations.items() %}<option value="{{ key }}" {{ 'selected' if key == place }}>{{ value[0] }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>Connector
-    <select name="connector">
-      <option value="">Any</option>
-      {% for c in connectors %}<option value="{{ c.name }}" {{ 'selected' if request.args.connector == c.name }}>{{ c.label }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>Max price per kWh ({{ currency }})
-    <input name="price" inputmode="decimal" value="{{ request.args.price }}">
-  </label>
-  <label>Max distance (km)
-    <input name="distance" inputmode="decimal" value="{{ request.args.distance }}">
-  </label>
-  <label class="check"><input type="checkbox" name="available" value="1" {{ 'checked' if request.args.available }}> Available now only</label>
-  <button class="btn">Search</button>
-</form>
-{% for name, message in errors.items() %}<div class="flash error">Max {{ name }}: {{ message }}</div>{% endfor %}
+<header class="page-head">
+  <div>
+    <h1>{{ _('Find a Station') }}</h1>
+    <p><span class="radar"></span>{{ _('Nearest stations first') }}</p>
+  </div>
+</header>
 
-{% for station, distance, chargers in results %}
-  <a class="card link" href="{{ url_for('driver.station', station_id=station.stationId, location=place) }}">
-    <div class="row"><strong>{{ station.name }}</strong><span>{{ '%.1f' | format(distance) }} km</span></div>
-    <span class="muted">{{ station.streetAddress }}</span><br>
-    <span class="muted">{{ chargers | selectattr('status.name', 'equalto', 'AVAILABLE') | list | length }} of {{ chargers | length }} available ·
-      from {{ chargers | map(attribute='pricePerKWh') | min | money }}/kWh ·
-      {{ chargers | map(attribute='connectorType.label') | unique | join(', ') }}</span>
-  </a>
-{% else %}
-  {% if not errors %}<p class="muted">No station matches these filters.</p>{% endif %}
-{% endfor %}
+<form method="get" class="card">
+  <div class="form-grid">
+    <label class="field"><span>{{ icon('pin', 16) }} {{ _('My location (simulated GPS)') }}</span>
+      <select name="location" data-autosubmit>
+        {% for key, value in locations.items() %}<option value="{{ key }}" {{ 'selected' if key == place }}>{{ _(value[0]) }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field"><span>{{ icon('plug', 16) }} {{ _('Connector') }}</span>
+      <select name="connector">
+        <option value="">{{ _('Any') }}</option>
+        {% for c in connectors %}<option value="{{ c.name }}" {{ 'selected' if request.args.get('connector') == c.name }}>{{ c.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field {{ 'has-error' if errors.price }}"><span>{{ _('Max price per kWh') }}</span>
+      <input name="price" inputmode="decimal" dir="ltr" value="{{ request.args.get('price', '') }}">
+      {{ error_text(errors, 'price') }}
+    </label>
+    <label class="field {{ 'has-error' if errors.distance }}"><span>{{ _('Max distance (km)') }}</span>
+      <input name="distance" inputmode="decimal" dir="ltr" value="{{ request.args.get('distance', '') }}">
+      {{ error_text(errors, 'distance') }}
+    </label>
+  </div>
+  <div class="filters-foot">
+    <label class="check"><input type="checkbox" name="available" value="1" {{ 'checked' if request.args.get('available') }}> {{ _('Available now only') }}</label>
+    <button class="btn">{{ icon('search', 18) }} {{ _('Search') }}</button>
+  </div>
+</form>
+
+<div class="stagger">
+  {% for station, distance, chargers in results %}
+    {% set free = chargers | selectattr('status.name', 'equalto', 'AVAILABLE') | list | length %}
+    <a class="card link-card station-card" href="{{ url_for('driver.station', station_id=station.stationId, location=place) }}">
+      <div class="station-top">
+        <span class="station-icon">{{ icon('bolt', 22) }}</span>
+        <div class="grow"><h3>{{ station.name }}</h3><p class="muted">{{ station.streetAddress }}</p></div>
+        <div class="distance"><strong class="ltr">{{ '%.1f' | format(distance) }}</strong><span>{{ _('km') }}</span></div>
+      </div>
+      <div class="dots" aria-hidden="true">
+        {% for c in chargers %}<span class="dot {{ c.status.name | lower }}"></span>{% endfor %}
+      </div>
+      <div class="row">
+        <span class="avail {{ 'none' if not free }}">{{ _('{free} of {total} available', free=free, total=chargers | length) }}</span>
+        <span class="chips">
+          <span class="chip">{{ _('from {price}/kWh', price=(chargers | map(attribute='pricePerKWh') | min | money)) }}</span>
+          {% for label in chargers | map(attribute='connectorType.label') | unique %}<span class="chip">{{ label }}</span>{% endfor %}
+        </span>
+      </div>
+    </a>
+  {% else %}
+    {% if not errors %}{{ empty('search', _('No station matches these filters.'), _('Try a larger distance or remove a filter.')) }}{% endif %}
+  {% endfor %}
+</div>
 {% endblock %}

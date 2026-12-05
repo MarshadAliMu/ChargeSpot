@@ -1,36 +1,51 @@
 {% extends "base.html" %}
-{% from "macros.html" import badge %}
-{% block title %}Out of Service{% endblock %}
+{% from "macros.html" import badge, page_head %}
+{% block title %}{{ _('Out of Service') }}{% endblock %}
 {% block content %}
-<h1>Out of Service Queue</h1>
-<section class="card scroll"><h2>Chargers waiting for an admin</h2><table>
-  <thead><tr><th>Station</th><th>Charger</th><th>Status</th><th>Reasons</th><th></th></tr></thead>
-  <tbody>
-  {% for c in queue %}
-    <tr><td>{{ c.station.name }}</td>
-      <td><a href="{{ url_for('admin.charger', charger_id=c.chargerId) }}">{{ c.shortId }}</a></td>
-      <td>{{ badge(c.status) }}</td><td>{{ c.openIssues | map(attribute='reason') | join('; ') }}</td>
-      <td><form method="post" action="{{ url_for('admin.charger_service', charger_id=c.chargerId) }}">
-        {{ csrf_field() }}<button class="btn small" name="action" value="return">Resolve</button></form></td></tr>
-  {% else %}<tr><td colspan="5" class="muted">All chargers are in service.</td></tr>{% endfor %}
-  </tbody>
-</table></section>
+{{ page_head(_('Out of Service Queue'), _('Chargers and sensor problems that wait for an administrator.')) }}
 
-<section class="card scroll"><h2>Open issues and sensor conflicts</h2><table>
-  <thead><tr><th>Detected</th><th>Station</th><th>Charger</th><th>Reason</th><th></th></tr></thead>
-  <tbody>
-  {% for i in open_issues %}
-    <tr><td>{{ i.detectedAt | dt }}</td><td>{{ i.charger.station.name }}</td>
-      <td><a href="{{ url_for('admin.charger', charger_id=i.chargerId) }}">{{ i.charger.shortId }}</a></td>
-      <td>{{ i.reason }}</td>
-      <td><form method="post" action="{{ url_for('admin.resolve_issue', issue_id=i.issueId) }}">
-        {{ csrf_field() }}<button class="btn small">Close issue</button></form></td></tr>
-  {% else %}<tr><td colspan="5" class="muted">No open issues.</td></tr>{% endfor %}
-  </tbody>
-</table></section>
+<section class="card">
+  <div class="card-head"><h2>{{ icon('plug', 18) }} {{ _('Chargers waiting for an admin') }} <span class="count">{{ queue | length }}</span></h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>{{ _('Station') }}</th><th>{{ _('Charger') }}</th><th>{{ _('Status') }}</th><th>{{ _('Reasons') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for c in queue %}
+      <tr><td>{{ c.station.name }}</td>
+        <td><a class="ltr" href="{{ url_for('admin.charger', charger_id=c.chargerId) }}">{{ c.shortId }}</a></td>
+        <td>{{ badge(c.status) }}</td>
+        <td>{% for i in c.openIssues %}{{ _(i.reason) }}{{ '; ' if not loop.last }}{% endfor %}</td>
+        <td><form method="post" action="{{ url_for('admin.charger_service', charger_id=c.chargerId) }}">
+          {{ csrf_field() }}<button class="btn small" name="action" value="return">{{ icon('check', 15) }} {{ _('Resolve') }}</button></form></td></tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">{{ _('All chargers are in service.') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 
-<section class="card"><h2>Recently resolved</h2>
-  {% for i in resolved[:10] %}<p class="muted">{{ i.resolvedAt | dt }} · {{ i.charger.shortId }} · {{ i.reason }}</p>
-  {% else %}<p class="muted">None.</p>{% endfor %}
+<section class="card">
+  <div class="card-head"><h2>{{ icon('alert', 18) }} {{ _('Open issues and sensor conflicts') }} <span class="count">{{ open_issues | length }}</span></h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>{{ _('Detected') }}</th><th>{{ _('Station') }}</th><th>{{ _('Charger') }}</th><th>{{ _('Reason') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for i in open_issues %}
+      <tr><td>{{ i.detectedAt | dt }}</td><td>{{ i.charger.station.name }}</td>
+        <td><a class="ltr" href="{{ url_for('admin.charger', charger_id=i.chargerId) }}">{{ i.charger.shortId }}</a></td>
+        <td>{{ _(i.reason) }}</td>
+        <td><form method="post" action="{{ url_for('admin.resolve_issue', issue_id=i.issueId) }}">
+          {{ csrf_field() }}<button class="btn small outline">{{ _('Close issue') }}</button></form></td></tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">{{ _('No open issues.') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>{{ icon('check', 18) }} {{ _('Recently resolved') }}</h2></div>
+  <ul class="timeline">
+    {% for i in resolved[:10] %}<li>{{ _(i.reason) }} <span class="muted">· <span class="ltr">{{ i.charger.shortId }}</span> · {{ i.resolvedAt | dt }}</span></li>
+    {% else %}<li class="muted">{{ _('None.') }}</li>{% endfor %}
+  </ul>
 </section>
 {% endblock %}

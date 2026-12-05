@@ -1,23 +1,27 @@
 {% extends "base.html" %}
-{% from "macros.html" import badge %}
-{% block title %}Backups{% endblock %}
+{% from "macros.html" import badge, page_head %}
+{% block title %}{{ _('Backups') }}{% endblock %}
 {% block content %}
-<div class="row"><h1>Backup and Recovery</h1>
-  <form method="post">{{ csrf_field() }}<button class="btn small" name="action" value="create">Back Up Now</button></form></div>
-<p class="muted">A full backup also runs automatically once a day while the app is running.</p>
-<section class="card scroll"><table>
-  <thead><tr><th>Created</th><th>Type</th><th>Status</th><th>File</th><th>Actions</th></tr></thead>
+{% call page_head(_('Backup and Recovery'), _('A full backup also runs automatically once a day while the app is running.')) %}
+  <form method="post">{{ csrf_field() }}<button class="btn small" name="action" value="create">{{ icon('database', 16) }} {{ _('Back Up Now') }}</button></form>
+{% endcall %}
+<section class="card"><div class="table-wrap"><table>
+  <thead><tr><th>{{ _('Created') }}</th><th>{{ _('Type') }}</th><th>{{ _('Status') }}</th><th>{{ _('File') }}</th><th>{{ _('Actions') }}</th></tr></thead>
   <tbody>
   {% for b in items %}
-    <tr><td>{{ b.createdAt | dt }}</td><td>{{ b.type.label }}</td><td>{{ badge(b.status) }}</td>
-      <td class="muted">{{ b.storageLocation.replace('\\', '/').split('/')[-1] }}</td>
-      <td>{% if b.status.name == 'SUCCESS' %}<form method="post" class="actions">{{ csrf_field() }}
-        <input type="hidden" name="backup" value="{{ b.backupId }}">
-        <button class="btn small" name="action" value="test">Test Recovery</button>
-        <label class="check"><input type="checkbox" name="confirm" value="1"> Confirm</label>
-        <button class="btn small danger" name="action" value="restore">Restore</button>
-      </form>{% endif %}</td></tr>
-  {% else %}<tr><td colspan="5" class="muted">No backups yet.</td></tr>{% endfor %}
+    <tr><td>{{ b.createdAt | dt }}</td><td>{{ _(b.type.label) }}</td><td>{{ badge(b.status) }}</td>
+      <td class="mono ltr">{{ b.storageLocation.replace('\\', '/').split('/')[-1] }}</td>
+      <td>{% if b.status.name == 'SUCCESS' %}
+        <form method="post" class="actions">
+          {{ csrf_field() }}
+          <input type="hidden" name="backup" value="{{ b.backupId }}">
+          <button class="btn small outline" name="action" value="test">{{ icon('check', 15) }} {{ _('Test Recovery') }}</button>
+          <label class="check"><input type="checkbox" name="confirm" value="1"> {{ _('Confirm') }}</label>
+          <button class="btn small soft-danger" name="action" value="restore">{{ icon('refresh', 15) }} {{ _('Restore') }}</button>
+        </form>{% endif %}</td></tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">{{ _('No backups yet.') }}</td></tr>
+  {% endfor %}
   </tbody>
-</table></section>
+</table></div></section>
 {% endblock %}

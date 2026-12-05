@@ -1,22 +1,22 @@
 {% macro table(headers, rows, highlight=[]) %}
-<div class="scroll"><table>
-  <thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+<div class="table-wrap"><table>
+  <thead><tr>{% for h in headers %}<th>{{ _(h) }}</th>{% endfor %}</tr></thead>
   <tbody>
     {% for row in rows %}
-      <tr class="{{ 'warn' if loop.index0 in highlight }}">{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+      <tr class="{{ 'warn' if loop.index0 in highlight }}">{% for cell in row %}<td>{{ _(cell) }}</td>{% endfor %}</tr>
     {% else %}
-      <tr><td colspan="{{ headers | length }}" class="muted">Nothing to show.</td></tr>
+      <tr><td colspan="{{ headers | length }}" class="muted">{{ _('Nothing to show.') }}</td></tr>
     {% endfor %}
   </tbody>
 </table></div>
 {% endmacro %}
 
 {% macro select(name, label, options, value, errors={}) %}
-  <label>{{ label }}
+  <label class="field {{ 'has-error' if errors[name] }}"><span>{{ label }}</span>
     <select name="{{ name }}">
-      <option value="">Select…</option>
-      {% for o in options %}<option value="{{ o.name }}" {{ 'selected' if value == o.name }}>{{ o.label }}</option>{% endfor %}
+      <option value="">{{ _('Select…') }}</option>
+      {% for o in options %}<option value="{{ o.name }}" {{ 'selected' if value == o.name }}>{{ _(o.label) }}</option>{% endfor %}
     </select>
+    {% if errors[name] %}<small class="field-error">{{ icon('alert', 15) }}{{ _(errors[name]) }}</small>{% endif %}
   </label>
-  {% if errors[name] %}<p class="field-error">{{ errors[name] }}</p>{% endif %}
 {% endmacro %}

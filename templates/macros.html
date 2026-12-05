@@ -1,17 +1,48 @@
-{# Small reusable pieces #}
-{% macro field(name, label, value, errors, type='text', hint='') %}
-  <label>{{ label }}
-    <input type="{{ type }}" name="{{ name }}" value="{{ value }}" placeholder="{{ hint }}">
+{# Small reusable pieces of HTML. Use: {% from "macros.html" import field, badge %} #}
+
+{% macro field(name, label, value, errors, type='text', hint='', direction='', mode='') %}
+  <label class="field {{ 'has-error' if errors[name] }}">
+    <span>{{ label }}</span>
+    <input type="{{ type }}" name="{{ name }}" value="{{ value }}" placeholder="{{ hint }}"
+           {%- if direction %} dir="{{ direction }}"{% endif %}{% if mode %} inputmode="{{ mode }}"{% endif %}>
+    {% if errors[name] %}<small class="field-error">{{ icon('alert', 15) }}{{ _(errors[name]) }}</small>{% endif %}
   </label>
-  {% if errors[name] %}<p class="field-error">{{ errors[name] }}</p>{% endif %}
 {% endmacro %}
 
-{% macro badge(status) %}<span class="badge {{ status.name | lower }}">{{ status.label }}</span>{% endmacro %}
+{% macro error_text(errors, name) %}
+  {% if errors[name] %}<small class="field-error">{{ icon('alert', 15) }}{{ _(errors[name]) }}</small>{% endif %}
+{% endmacro %}
+
+{% macro badge(status) %}<span class="badge {{ status.name | lower }}">{{ _(status.label) }}</span>{% endmacro %}
+
+{% macro page_head(title, subtitle='', back='') %}
+  <header class="page-head">
+    <div>
+      {% if back %}<a class="back" href="{{ back }}">{{ icon('chevron-left', 16, 'flip') }}{{ _('Back') }}</a>{% endif %}
+      <h1>{{ title }}</h1>
+      {% if subtitle %}<p>{{ subtitle }}</p>{% endif %}
+    </div>
+    {% if caller %}<div class="actions">{{ caller() }}</div>{% endif %}
+  </header>
+{% endmacro %}
+
+{% macro empty(icon_name, title, text='', link='', link_text='') %}
+  <section class="card empty">
+    <span class="empty-icon">{{ icon(icon_name, 28) }}</span>
+    <h2>{{ title }}</h2>
+    <p>{{ text }}</p>
+    {% if link %}<a class="btn" href="{{ link }}">{{ link_text }}</a>{% endif %}
+  </section>
+{% endmacro %}
 
 {% macro reservation_card(item) %}
-  <a class="card link" href="{{ url_for('reservations.detail', reservation_id=item.reservationId) }}">
-    <div class="row"><strong>{{ item.charger.station.name }}</strong> {{ badge(item.status) }}</div>
-    <span class="muted">{{ item.startTime | dt }} · {{ item.estimatedDuration | minutes }} ·
-      charger {{ item.charger.shortId }}</span>
+  <a class="card link-card res-card" href="{{ url_for('reservations.detail', reservation_id=item.reservationId) }}">
+    <span class="date-tile"><strong>{{ item.startTime.day }}</strong><span>{{ item.startTime | month }}</span></span>
+    <span class="grow">
+      <span class="row"><strong>{{ item.charger.station.name }}</strong>{{ badge(item.status) }}</span>
+      <span class="muted">{{ item.startTime | hm }} · {{ item.estimatedDuration | minutes }} ·
+        {{ item.charger.connectorType.label }} · <span class="ltr">{{ item.charger.shortId }}</span></span>
+    </span>
+    {{ icon('chevron', 18, 'flip chev') }}
   </a>
 {% endmacro %}

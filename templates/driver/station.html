@@ -1,22 +1,39 @@
 {% extends "base.html" %}
-{% from "macros.html" import badge %}
+{% from "macros.html" import badge, page_head, empty %}
 {% block title %}{{ station.name }}{% endblock %}
 {% block content %}
-<h1>{{ station.name }}</h1>
-<p class="muted">{{ station.streetAddress }} · {{ '%.1f' | format(distance) }} km away</p>
-{% for charger in chargers %}
-  <section class="card">
-    <div class="row"><strong>Charger {{ charger.shortId }}</strong> {{ badge(charger.status) }}</div>
-    <p>{{ charger.connectorType.label }} · {{ charger.powerType.label }} · {{ charger.pricePerKWh | money }}/kWh
-      {% if g.user.vehicle and g.user.vehicle.connectorType == charger.connectorType %}<span class="badge available">Fits my car</span>{% endif %}</p>
-    {% for r in booked[charger.chargerId] %}
-      <p class="muted">Booked: {{ r.startTime.strftime('%d %b %H:%M') }} – {{ r.endTime.strftime('%H:%M') }}</p>
-    {% endfor %}
-    {% if charger.status.name != 'UNKNOWN' %}
-      <a class="btn" href="{{ url_for('reservations.new', charger_id=charger.chargerId) }}">Reserve</a>
-    {% endif %}
-  </section>
-{% else %}
-  <p class="muted">No charger is in service at this station.</p>
-{% endfor %}
+{{ page_head(station.name, station.streetAddress ~ ' · ' ~ _('{km} km away', km='%.1f' | format(distance)), url_for('driver.stations')) }}
+
+<div class="stagger">
+  {% for charger in chargers %}
+    {% set fits = g.user.vehicle and g.user.vehicle.connectorType == charger.connectorType %}
+    <section class="card charger-card {{ 'fits' if fits }}">
+      <div class="charger-top">
+        <span class="plug-icon">{{ icon('plug', 22) }}</span>
+        <div class="grow">
+          <h3>{{ charger.connectorType.label }} · {{ charger.powerType.label }}</h3>
+          <p class="muted">{{ _('Charger') }} <span class="ltr">{{ charger.shortId }}</span></p>
+        </div>
+        {{ badge(charger.status) }}
+      </div>
+      <div class="row">
+        <span class="price"><strong>{{ charger.pricePerKWh | money }}</strong> <span class="muted">/ kWh</span></span>
+        {% if fits %}<span class="chip lime">{{ icon('check', 14) }} {{ _('Fits my car') }}</span>{% endif %}
+      </div>
+      {% if booked[charger.chargerId] %}
+        <div class="booked">
+          <span class="muted">{{ _('Booked:') }}</span>
+          {% for r in booked[charger.chargerId] %}
+            <span class="chip">{{ icon('clock', 13) }} {{ r.startTime | dt_short }} – {{ r.endTime | hm }}</span>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if charger.status.name != 'UNKNOWN' %}
+        <a class="btn {{ '' if fits else 'outline' }} block" href="{{ url_for('reservations.new', charger_id=charger.chargerId) }}">{{ icon('calendar', 18) }} {{ _('Reserve') }}</a>
+      {% endif %}
+    </section>
+  {% else %}
+    {{ empty('plug', _('No charger is in service at this station.')) }}
+  {% endfor %}
+</div>
 {% endblock %}

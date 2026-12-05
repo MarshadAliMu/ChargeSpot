@@ -1,39 +1,60 @@
 {% extends "base.html" %}
 {% from "macros.html" import reservation_card %}
-{% block title %}Home{% endblock %}
+{% block title %}{{ _('Home') }}{% endblock %}
 {% block content %}
-<h1>Welcome, {{ g.user.name }}</h1>
-<a class="btn gap" href="{{ url_for('driver.stations') }}">Find a Charging Station</a>
+<section class="hero-card">
+  <span class="hero-art">{{ icon('bolt', 190) }}</span>
+  <p class="eyebrow">{{ _('Driver') }}</p>
+  <h1>{{ _('Welcome, {name}', name=g.user.name) }}</h1>
+  <p>{{ _('Find a free charger near you and reserve it in a few taps.') }}</p>
+  <a class="btn" href="{{ url_for('driver.stations') }}">{{ icon('search', 18) }} {{ _('Find a Charging Station') }}</a>
+</section>
 
 {% for item in unpaid %}
-  <div class="flash error">A session at {{ item.charger.station.name }} is waiting for payment.
-    <a href="{{ url_for('reservations.detail', reservation_id=item.reservationId) }}">Pay now</a></div>
+  <a class="card link-card alert-card" href="{{ url_for('reservations.detail', reservation_id=item.reservationId) }}">
+    {{ icon('alert', 24) }}
+    <span class="grow">
+      <strong>{{ _('Payment needed') }}</strong>
+      <span class="muted">{{ _('A session at {station} is waiting for payment.', station=item.charger.station.name) }}</span>
+    </span>
+    <span class="btn small">{{ _('Pay now') }}</span>
+  </a>
 {% endfor %}
 
 {% if upcoming %}
-  <h2>Active reservations</h2>
+  <h2 class="section-title">{{ icon('calendar', 18) }} {{ _('Active reservations') }} <span class="count">{{ upcoming | length }}</span></h2>
   {% for item in upcoming %}{{ reservation_card(item) }}{% endfor %}
 {% endif %}
 
-<section class="card">
-  <div class="row"><h2>My Profile</h2><a href="{{ url_for('driver.profile') }}">Edit</a></div>
-  <p>{{ g.user.email }}<br>{{ g.user.phone }}</p>
-</section>
-<section class="card">
-  <div class="row"><h2>My Vehicle</h2><a href="{{ url_for('driver.vehicle') }}">{{ 'Edit' if g.user.vehicle else 'Add' }}</a></div>
-  {% if g.user.vehicle %}
-    <p>Plate {{ g.user.vehicle.plateNumber }}<br>
-      {{ '%g' | format(g.user.vehicle.batteryCapacityKWh) }} kWh · {{ g.user.vehicle.connectorType.label }}</p>
-  {% else %}
-    <p class="muted">No vehicle saved yet.</p>
-  {% endif %}
-</section>
-<section class="card">
-  <div class="row"><h2>Payment Methods</h2><a href="{{ url_for('driver.payments') }}">Manage</a></div>
-  {% for method in g.user.activeMethods %}
-    <p>{{ method.type }} ending in {{ method.lastFour }}</p>
-  {% else %}
-    <p class="muted">No payment method saved yet.</p>
-  {% endfor %}
-</section>
+<h2 class="section-title">{{ icon('user', 18) }} {{ _('My account') }}</h2>
+<div class="grid" style="--min: 200px">
+  <section class="card">
+    <div class="card-head"><h3>{{ _('My Profile') }}</h3><a href="{{ url_for('driver.profile') }}">{{ _('Edit') }}</a></div>
+    <p class="ltr">{{ g.user.email }}</p>
+    <p class="muted ltr">{{ g.user.phone }}</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>{{ _('My Vehicle') }}</h3>
+      <a href="{{ url_for('driver.vehicle') }}">{{ _('Edit') if g.user.vehicle else _('Add') }}</a></div>
+    {% if g.user.vehicle %}
+      <span class="plate"><small>KSA</small>{{ g.user.vehicle.plateNumber }}</span>
+      <div class="chips mt">
+        <span class="chip">{{ icon('bolt', 14) }} {{ '%g' | format(g.user.vehicle.batteryCapacityKWh) }} kWh</span>
+        <span class="chip">{{ icon('plug', 14) }} {{ g.user.vehicle.connectorType.label }}</span>
+      </div>
+    {% else %}
+      <p class="muted">{{ _('No vehicle saved yet.') }}</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>{{ _('Payment Methods') }}</h3><a href="{{ url_for('driver.payments') }}">{{ _('Manage') }}</a></div>
+    {% for method in g.user.activeMethods %}
+      <p>{{ icon('card', 16) }} {{ _(method.type) }} <span class="ltr muted">•••• {{ method.lastFour }}</span></p>
+    {% else %}
+      <p class="muted">{{ _('No payment method saved yet.') }}</p>
+    {% endfor %}
+  </section>
+</div>
 {% endblock %}

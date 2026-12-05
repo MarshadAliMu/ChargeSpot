@@ -1,17 +1,19 @@
-{% extends "base.html" %}
-{% block title %}Verification{% endblock %}
+{% extends "auth/layout.html" %}
+{% block title %}{{ _('Verification') }}{% endblock %}
 {% block content %}
-<section class="card narrow">
-  <h1>Second Verification Step</h1>
-  <p>Enter the 6-digit code sent to <strong>{{ email }}</strong>.</p>
-  <div class="demo">Simulated e-mail (demo only). Your code is <strong id="demo-code">{{ demo_code }}</strong></div>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Verification code
-      <input type="text" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required autofocus>
-    </label>
-    <button class="btn">Verify</button>
-  </form>
-  <p class="muted"><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
-</section>
+<div>
+  <span class="auth-badge">{{ icon('shield', 26) }}</span>
+  <h2 class="auth-title">{{ _('Second Verification Step') }}</h2>
+  <p class="muted">{{ _('Enter the 6-digit code sent to') }} <bdi>{{ email }}</bdi></p>
+</div>
+<div class="demo">{{ icon('alert', 16) }}<span>{{ _('Simulated e-mail (demo only). Your code is') }}</span>
+  <strong class="code-box" id="demo-code">{{ demo_code }}</strong></div>
+<form method="post" class="form-stack mt">
+  {{ csrf_field() }}
+  <label class="field"><span>{{ _('Verification code') }}</span>
+    <input class="otp" type="text" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required autofocus>
+  </label>
+  <button class="btn block big">{{ icon('check', 18) }} {{ _('Verify') }}</button>
+</form>
+<p class="muted center mt"><a href="{{ url_for('auth.login') }}">{{ _('Back to log in') }}</a></p>
 {% endblock %}

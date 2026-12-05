@@ -1,9 +1,10 @@
-{% extends "base.html" %}
-{% block title %}{{ title }}{% endblock %}
+{% extends "base.html" if g.get('user') else "auth/layout.html" %}
+{% block title %}{{ _(title) }}{% endblock %}
 {% block content %}
-<section class="card narrow">
-  <h1>{{ title }}</h1>
-  <p>{{ message }}</p>
-  <a class="btn" href="{{ url_for('index') }}">Back to home</a>
+<section class="card empty">
+  <span class="empty-icon">{{ icon('alert', 28) }}</span>
+  <h1>{{ _(title) }}</h1>
+  <p>{{ _(message) }}</p>
+  <a class="btn" href="{{ url_for('index') }}">{{ icon('home', 18) }} {{ _('Back to home') }}</a>
 </section>
 {% endblock %}

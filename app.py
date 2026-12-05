@@ -1,6 +1,7 @@
 """ChargeSpot entry point. Run with: python app.py"""
 import os
 import secrets
+from urllib.parse import urlsplit
 
 from flask import Flask, abort, redirect, render_template, request, session, url_for
 from markupsafe import Markup
@@ -11,6 +12,8 @@ import config as rules
 import driver
 import reservations
 import scheduler
+import translations as tr
+from icons import icon
 from models import db
 from seed import seed_if_empty
 
@@ -35,13 +38,26 @@ def csrf_field():
     return Markup(f'<input type="hidden" name="csrf_token" value="{csrf_token()}">')
 
 
+def safe_next_page(target):
+    """Only go back to a page of this site (never to another website)."""
+    if not target or not target.startswith("/"):
+        return "/"
+    # Browsers ignore tabs and new lines, and read "\" as "/", so "/<tab>/site.com"
+    # would become "//site.com" (another website). Refuse such addresses.
+    if "\\" in target or any(ord(character) < 32 for character in target):
+        return "/"
+    if urlsplit(target).netloc:  # "//site.com" also means another website
+        return "/"
+    return target
+
+
 def create_app(config=None):
     # Keep the database next to this file, whatever folder the app is started from
     app = Flask(__name__, instance_path=os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "instance"))
     os.makedirs(app.instance_path, exist_ok=True)
     app.config.update(
-        SQLALCHEMY_DATABASE_URI="sqlite:///chargespot.db",
+        SQLALCHEMY_DATABASE_URI="sqlite:///chargespot_data.db",
         SESSION_COOKIE_SAMESITE="Lax",
         CSRF_ENABLED=True,
         ADMIN_TIMEOUT_MINUTES=15,     # A13: session expires after inactivity
@@ -60,12 +76,27 @@ def create_app(config=None):
     app.register_blueprint(reservations.bp)
     app.register_blueprint(admin.bp)
 
-    app.jinja_env.globals.update(csrf_token=csrf_token, csrf_field=csrf_field,
-                                 currency=rules.CURRENCY)
-    app.jinja_env.filters.update(
-        money=lambda value: f"{value:.2f} {rules.CURRENCY}",
-        dt=lambda value: value.strftime("%d %b %Y, %H:%M"),
-        minutes=lambda value: f"{int(value.total_seconds() // 60)} min")
+    # Functions and filters that every page can use
+    app.jinja_env.globals.update(csrf_token=csrf_token, csrf_field=csrf_field, icon=icon,
+                                 _=tr.translate, grace_minutes=rules.GRACE_MINUTES)
+    app.jinja_env.filters.update(money=tr.format_money, kwh=tr.format_energy,
+                                 dt=tr.format_datetime, dt_short=tr.format_short,
+                                 day=tr.format_day, month=tr.format_month,
+                                 hm=tr.format_time, minutes=tr.format_duration,
+                                 clock=tr.format_clock)
+
+    @app.context_processor
+    def language_values():
+        lang = tr.current_language()
+        return {"lang": lang, "text_direction": "rtl" if lang == "ar" else "ltr"}
+
+    @app.route("/language/<code>")
+    def set_language(code):
+        """Remember the chosen language in a cookie, then go back to the same page."""
+        response = redirect(safe_next_page(request.args.get("next")))
+        if code in tr.LANGUAGES:
+            response.set_cookie("lang", code, max_age=365 * 24 * 3600, samesite="Lax")
+        return response
 
     @app.before_request
     def check_csrf():
@@ -87,10 +118,18 @@ def create_app(config=None):
     @app.errorhandler(400)
     @app.errorhandler(403)
     @app.errorhandler(404)
+    @app.errorhandler(405)
     def show_error(error):
-        titles = {400: "Invalid Request", 403: "Access Denied", 404: "Page Not Found"}
+        titles = {400: "Invalid Request", 403: "Access Denied", 404: "Page Not Found",
+                  405: "Invalid Request"}
         return render_template("error.html", title=titles[error.code],
                                message=error.description), error.code
+
+    @app.errorhandler(500)
+    def server_error(error):
+        db.session.rollback()  # forget the half-finished change
+        return render_template("error.html", title="Something went wrong",
+                               message="Please go back and try again."), 500
 
     with app.app_context():
         db.create_all()

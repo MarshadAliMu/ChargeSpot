@@ -1,33 +1,38 @@
 {% extends "base.html" %}
 {% from "admin/macros.html" import table %}
-{% block title %}Reservation Trends{% endblock %}
+{% from "macros.html" import page_head %}
+{% block title %}{{ _('Reservation Trends') }}{% endblock %}
 {% block content %}
-<div class="row"><h1>Reservation and Cancellation Trends</h1>
-  <a class="btn small" href="{{ url_for('admin.trends', days=days, download=1) }}">Download spreadsheet (CSV)</a></div>
+{% call page_head(_('Reservation and Cancellation Trends'), _('Reservations per day, split by what happened to them.')) %}
+  <a class="btn small" href="{{ url_for('admin.trends', days=days, download=1) }}">{{ icon('download', 16) }} {{ _('Download spreadsheet (CSV)') }}</a>
+{% endcall %}
+
 <form method="get" class="card inline">
-  <label>Period <select name="days" onchange="this.form.submit()">
-    {% for d in (30, 60, 90) %}<option value="{{ d }}" {{ 'selected' if d == days }}>Last {{ d }} days</option>{% endfor %}
-  </select></label>
+  <label class="field"><span>{{ _('Period') }}</span>
+    <select name="days" data-autosubmit>
+      {% for d in (30, 60, 90) %}<option value="{{ d }}" {{ 'selected' if d == days }}>{{ _('Last {n} days', n=d) }}</option>{% endfor %}
+    </select>
+  </label>
 </form>
+
 <section class="card">
   <div class="legend">
-    {% for key, name, statuses in series %}<span><i class="s-{{ key }}"></i>{{ name }}: {{ data | sum(attribute=key) }}</span>{% endfor %}
+    {% for key, name, statuses in series %}<span><i class="s-{{ key }}"></i>{{ _(name) }}: <strong>{{ data | sum(attribute=key) }}</strong></span>{% endfor %}
   </div>
-  <p class="muted">Reservations per day (highest day: {{ top }})</p>
-  <div class="chart" role="img" aria-label="Reservations per day. The same numbers are in the table below.">
+  <p class="muted mt">{{ _('Highest day: {n} reservations. Point at a bar to see its numbers.', n=top) }}</p>
+  <div class="chart" role="img" aria-label="{{ _('Reservations per day. The same numbers are in the table below.') }}">
     {% for d in data %}
-      <div class="day" title="{{ d.date.strftime('%d %b') }}:{% for key, name, s in series %} {{ name }} {{ d[key] }};{% endfor %}">
+      <div class="day" style="--i: {{ loop.index0 }}"
+           data-tip="{{ d.date | day }}{% for key, name, s in series %}&#10;{{ _(name) }}: {{ d[key] }}{% endfor %}">
         {% for key, name, statuses in series if d[key] %}<b class="s-{{ key }}" style="height: {{ d[key] / top * 100 }}%"></b>{% endfor %}
       </div>
     {% endfor %}
   </div>
-  <div class="row muted"><span>{{ data[0].date.strftime('%d %b') }}</span><span>{{ data[-1].date.strftime('%d %b') }}</span></div>
+  <div class="row muted mt"><span>{{ data[0].date | day }}</span><span>{{ data[-1].date | day }}</span></div>
 </section>
-<details class="card"><summary>Show the numbers as a table</summary>
-  {% set rows = [] %}
-  {% for d in data | reverse %}
-    {% set _ = rows.append([d.date, d.kept, d.driver, d.noshow, d.admin]) %}
-  {% endfor %}
-  {{ table(['Date'] + (series | map('list') | map(attribute=1) | list), rows) }}
+
+<details class="card">
+  <summary><strong>{{ _('Show the numbers as a table') }}</strong></summary>
+  <div class="mt">{{ table(headers, rows) }}</div>
 </details>
 {% endblock %}

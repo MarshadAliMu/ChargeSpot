@@ -1,17 +1,22 @@
 {% extends "base.html" %}
-{% from "macros.html" import badge %}
-{% block title %}Stations{% endblock %}
+{% from "macros.html" import badge, page_head %}
+{% block title %}{{ _('Stations') }}{% endblock %}
 {% block content %}
-<div class="row"><h1>Stations and Chargers</h1>
-  <a class="btn small" href="{{ url_for('admin.station_form') }}">Add New Station</a></div>
-<section class="card scroll"><table>
-  <thead><tr><th>Station</th><th>Address</th><th>GPS</th><th>Chargers</th><th>Status</th></tr></thead>
+{% call page_head(_('Stations and Chargers'), _('{n} stations on the platform', n=stations | length)) %}
+  <a class="btn small" href="{{ url_for('admin.station_form') }}">{{ icon('plus', 16) }} {{ _('Add New Station') }}</a>
+{% endcall %}
+<section class="card"><div class="table-wrap"><table>
+  <thead><tr><th>{{ _('Station') }}</th><th>{{ _('Address') }}</th><th>{{ _('GPS') }}</th><th>{{ _('Chargers') }}</th><th>{{ _('Status') }}</th></tr></thead>
   <tbody>
   {% for s in stations %}
-    <tr><td><a href="{{ url_for('admin.station', station_id=s.stationId) }}">{{ s.name }}</a></td>
-      <td>{{ s.streetAddress }}</td><td>{{ s.latitude }}, {{ s.longitude }}</td>
-      <td>{{ s.chargers | length }}</td><td>{{ badge(s.status) }}</td></tr>
+    <tr>
+      <td><a class="cell-name" href="{{ url_for('admin.station', station_id=s.stationId) }}"><span class="station-icon" style="width:34px;height:34px;border-radius:10px">{{ icon('bolt', 16) }}</span>{{ s.name }}</a></td>
+      <td>{{ s.streetAddress }}</td>
+      <td class="mono ltr">{{ s.latitude }}, {{ s.longitude }}</td>
+      <td><div class="dots">{% for c in s.chargers %}<span class="dot {{ c.status.name | lower }}" title="{{ _(c.status.label) }}"></span>{% else %}<span class="muted">0</span>{% endfor %}</div></td>
+      <td>{{ badge(s.status) }}</td>
+    </tr>
   {% endfor %}
   </tbody>
-</table></section>
+</table></div></section>
 {% endblock %}

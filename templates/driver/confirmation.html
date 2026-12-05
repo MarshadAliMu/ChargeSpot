@@ -1,24 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Confirmation{% endblock %}
+{% block title %}{{ _('Confirmation') }}{% endblock %}
 {% block content %}
 {% set r = item.reservation %}
-<h1>{{ item.type.label }} Confirmation</h1>
+<a class="back" href="{{ url_for('driver.history') }}">{{ icon('chevron-left', 16, 'flip') }}{{ _('History') }}</a>
 <section class="card">
-  <dl>
-    <dt>Confirmation number</dt><dd>{{ item.confirmationId[:8] | upper }}</dd>
-    <dt>Station</dt><dd>{{ r.charger.station.name }}</dd>
-    <dt>Charger ID</dt><dd>{{ r.charger.shortId }}</dd>
-    <dt>Date and start time</dt><dd>{{ r.startTime | dt }}</dd>
-    <dt>Duration</dt><dd>{{ r.estimatedDuration | minutes }}</dd>
+  <div class="receipt-head">
+    <span class="big-check {{ item.type.name | lower }}">{{ icon('x' if item.type.name == 'CANCELLATION' else 'check', 32) }}</span>
+    <h1>{{ _('{type} Confirmation', type=_(item.type.label)) }}</h1>
+    <p class="muted">{{ _('Confirmation number') }} <span class="code">{{ item.confirmationId[:8] | upper }}</span></p>
+  </div>
+  <dl class="details">
+    <dt>{{ _('Station') }}</dt><dd>{{ r.charger.station.name }}</dd>
+    <dt>{{ _('Charger ID') }}</dt><dd class="ltr">{{ r.charger.shortId }}</dd>
+    <dt>{{ _('Date and start time') }}</dt><dd>{{ r.startTime | dt }}</dd>
+    <dt>{{ _('Duration') }}</dt><dd>{{ r.estimatedDuration | minutes }}</dd>
     {% if item.payment %}
-      <dt>Energy used</dt><dd>{{ item.payment.session.energyDeliveredKWh }} kWh</dd>
-      <dt>Base fee</dt><dd>{{ item.payment.baseAmount | money }}</dd>
-      <dt>Service charge</dt><dd>{{ item.payment.serviceCharge | money }}</dd>
-      <dt>Amount charged</dt><dd><strong>{{ item.payment.totalAmount | money }}</strong></dd>
-      <dt>Transaction reference</dt><dd>{{ item.payment.transactionReference }}</dd>
+      <dt>{{ _('Energy used') }}</dt><dd>{{ item.payment.session.energyDeliveredKWh | kwh }}</dd>
+      <dt>{{ _('Base fee') }}</dt><dd>{{ item.payment.baseAmount | money }}</dd>
+      <dt>{{ _('Service charge') }}</dt><dd>{{ item.payment.serviceCharge | money }}</dd>
+      <dt class="total">{{ _('Amount charged') }}</dt><dd class="total">{{ item.payment.totalAmount | money }}</dd>
+      <dt>{{ _('Transaction reference') }}</dt><dd class="code">{{ item.payment.transactionReference }}</dd>
     {% endif %}
-    {% if item.type.name == 'CANCELLATION' %}<dt>Reason</dt><dd>{{ r.status.label }}</dd>{% endif %}
+    {% if item.type.name == 'CANCELLATION' %}<dt>{{ _('Reason') }}</dt><dd>{{ _(r.status.label) }}</dd>{% endif %}
   </dl>
-  <p class="muted">Generated {{ item.generatedAt | dt }} · sent by {{ item.deliveryChannel }} (simulated)</p>
+  <p class="muted center mt">{{ _('Generated {time} · sent by {channel} (simulated)', time=item.generatedAt | dt, channel=_(item.deliveryChannel)) }}</p>
 </section>
 {% endblock %}

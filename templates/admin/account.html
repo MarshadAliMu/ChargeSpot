@@ -1,38 +1,64 @@
 {% extends "base.html" %}
 {% from "macros.html" import badge %}
-{% block title %}Account Detail{% endblock %}
+{% block title %}{{ _('Account Detail') }}{% endblock %}
 {% block content %}
-<h1>{{ user.name }} {{ badge(user.accountStatus) }}</h1>
-<p class="muted">{{ user.email }} · {{ user.phone }} · {{ 'Driver' if is_driver else 'Administrator: ' ~ user.role.name }}</p>
+<a class="back" href="{{ url_for('admin.accounts') }}">{{ icon('chevron-left', 16, 'flip') }}{{ _('Accounts and Roles') }}</a>
+<section class="card row">
+  <div class="cell-name">
+    <span class="avatar big">{{ user.name[:1] | upper }}</span>
+    <div>
+      <h1>{{ user.name }}</h1>
+      <p class="muted"><span class="ltr">{{ user.email }}</span> · <span class="ltr">{{ user.phone }}</span> ·
+        {{ _('Driver') if is_driver else _('Administrator') ~ ': ' ~ _(user.role.name) }}</p>
+    </div>
+  </div>
+  {{ badge(user.accountStatus) }}
+</section>
 
 {% if user.userId != g.user.userId and (is_driver or g.user.hasPermission('manage_roles')) %}
-  <form method="post" class="card inline">{{ csrf_field() }}
+<div class="grid" style="--min: 300px">
+  <form method="post" class="card form-stack">
+    {{ csrf_field() }}
     {% if user.accountStatus.name == 'ACTIVE' %}
-      <label>Reason <select name="reason"><option value="">Select a reason…</option>
-        {% for r in reasons %}<option>{{ r }}</option>{% endfor %}</select></label>
-      <button class="btn small danger" name="action" value="suspend">Suspend Account</button>
+      <h2>{{ icon('x', 18) }} {{ _('Suspend account') }}</h2>
+      <label class="field"><span>{{ _('Reason') }}</span>
+        <select name="reason"><option value="">{{ _('Select a reason…') }}</option>
+          {% for r in reasons %}<option value="{{ r }}">{{ _(r) }}</option>{% endfor %}</select></label>
+      <button class="btn soft-danger" name="action" value="suspend">{{ _('Suspend Account') }}</button>
     {% else %}
-      <button class="btn small" name="action" value="reinstate">Reinstate Account</button>
+      <h2>{{ icon('check', 18) }} {{ _('Reinstate account') }}</h2>
+      <button class="btn" name="action" value="reinstate">{{ _('Reinstate Account') }}</button>
     {% endif %}
   </form>
   {% if not is_driver and g.user.hasPermission('manage_roles') %}
-    <form method="post" class="card inline">{{ csrf_field() }}
-      <label>Role <select name="role">
-        {% for r in roles %}<option value="{{ r.roleId }}" {{ 'selected' if r.roleId == user.roleId }}>{{ r.name }}</option>{% endfor %}</select></label>
-      <button class="btn small" name="action" value="role">Change Role</button>
+    <form method="post" class="card form-stack">
+      {{ csrf_field() }}
+      <h2>{{ icon('shield', 18) }} {{ _('Role') }}</h2>
+      <label class="field"><span>{{ _('Role') }}</span>
+        <select name="role">{% for r in roles %}<option value="{{ r.roleId }}" {{ 'selected' if r.roleId == user.roleId }}>{{ _(r.name) }}</option>{% endfor %}</select></label>
+      <button class="btn" name="action" value="role">{{ _('Change Role') }}</button>
     </form>
   {% endif %}
+</div>
 {% endif %}
 
-{% if is_driver %}
-  <section class="card"><h2>Reservations</h2>
-    {% for r in user.reservations | sort(attribute='startTime', reverse=true) %}
-      {% if loop.index <= 15 %}<p>{{ r.startTime | dt }} · {{ r.charger.station.name }} {{ badge(r.status) }}</p>{% endif %}
-    {% else %}<p class="muted">None.</p>{% endfor %}
+<div class="grid" style="--min: 300px">
+  {% if is_driver %}
+    <section class="card">
+      <div class="card-head"><h2>{{ icon('calendar', 18) }} {{ _('Reservations') }}</h2></div>
+      <ul class="timeline">
+        {% for r in (user.reservations | sort(attribute='startTime', reverse=true))[:15] %}
+          <li>{{ r.startTime | dt }} · {{ r.charger.station.name }} {{ badge(r.status) }}</li>
+        {% else %}<li class="muted">{{ _('None.') }}</li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  <section class="card">
+    <div class="card-head"><h2>{{ icon('history', 18) }} {{ _('Account history') }}</h2></div>
+    <ul class="timeline">
+      {% for h in history %}<li><span class="code">{{ h.action }}</span> <span class="muted">· {{ h.actor.name }} · {{ h.timestamp | dt }}</span></li>
+      {% else %}<li class="muted">{{ _('Nothing recorded.') }}</li>{% endfor %}
+    </ul>
   </section>
-{% endif %}
-<section class="card"><h2>Account history</h2>
-  {% for h in history %}<p class="muted">{{ h.timestamp | dt }} · {{ h.actor.name }} · {{ h.action }}</p>
-  {% else %}<p class="muted">Nothing recorded.</p>{% endfor %}
-</section>
+</div>
 {% endblock %}

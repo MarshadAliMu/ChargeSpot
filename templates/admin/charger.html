@@ -1,39 +1,52 @@
 {% extends "base.html" %}
-{% from "macros.html" import field, badge %}
+{% from "macros.html" import field, badge, page_head %}
 {% from "admin/macros.html" import select %}
-{% block title %}Charger{% endblock %}
+{% block title %}{{ _('Charger') }}{% endblock %}
 {% block content %}
-<h1>Charger {{ charger.shortId }} {{ badge(charger.status) }}</h1>
-<p><a href="{{ url_for('admin.station', station_id=charger.stationId) }}">{{ charger.station.name }}</a>
-  <span class="muted">· last sensor signal: {{ charger.lastSensorUpdate | dt if charger.lastSensorUpdate else 'never' }}</span></p>
+{% call page_head(_('Charger') ~ ' ' ~ charger.shortId, charger.station.name, url_for('admin.station', station_id=charger.stationId)) %}
+  {{ badge(charger.status) }}
+{% endcall %}
+<p class="muted" style="margin-top:-8px; margin-bottom:16px">{{ icon('radio', 16) }} {{ _('Last sensor signal') }}: {{ charger.lastSensorUpdate | dt if charger.lastSensorUpdate else _('never') }}</p>
 
-<form method="post" class="card form" novalidate>
-  {{ csrf_field() }}
-  {{ select('connector', 'Connector type', connectors, form.connector, errors) }}
-  {{ select('power', 'AC / DC', powers, form.power, errors) }}
-  {{ field('price', 'Price per kWh (' ~ currency ~ ')', form.price, errors) }}
-  <button class="btn">Save</button>
-</form>
+<div class="grid" style="--min: 300px">
+  <form method="post" class="card form-stack" novalidate>
+    {{ csrf_field() }}
+    <h2>{{ icon('edit', 18) }} {{ _('Details') }}</h2>
+    {{ select('connector', _('Connector type'), connectors, form.connector, errors) }}
+    {{ select('power', _('AC / DC'), powers, form.power, errors) }}
+    {{ field('price', _('Price per kWh') ~ ' (' ~ _('SAR') ~ ')', form.price, errors, direction='ltr', mode='decimal') }}
+    <button class="btn">{{ icon('check', 18) }} {{ _('Save') }}</button>
+  </form>
 
-<form method="post" class="card inline" action="{{ url_for('admin.charger_service', charger_id=charger.chargerId) }}">
-  {{ csrf_field() }}
-  {% if charger.status.name in ('OUT_OF_SERVICE', 'UNKNOWN') %}
-    <button class="btn small" name="action" value="return">Resolve and return to service</button>
-  {% else %}
-    <button class="btn small danger" name="action" value="out">Mark Out of Service</button>
-  {% endif %}
-</form>
+  <section class="card">
+    <h2>{{ icon('alert', 18) }} {{ _('Service') }}</h2>
+    <form method="post" class="mt" action="{{ url_for('admin.charger_service', charger_id=charger.chargerId) }}">
+      {{ csrf_field() }}
+      {% if charger.status.name in ('OUT_OF_SERVICE', 'UNKNOWN') %}
+        <button class="btn" name="action" value="return">{{ icon('check', 18) }} {{ _('Resolve and return to service') }}</button>
+      {% else %}
+        <button class="btn soft-danger" name="action" value="out">{{ icon('x', 18) }} {{ _('Mark Out of Service') }}</button>
+      {% endif %}
+    </form>
+    <h3 class="mt">{{ _('Open issues') }}</h3>
+    <ul class="timeline mt">
+      {% for i in charger.openIssues %}<li>{{ _(i.reason) }} <span class="muted">· {{ i.detectedAt | dt }}</span></li>
+      {% else %}<li class="muted">{{ _('None.') }}</li>{% endfor %}
+    </ul>
+  </section>
+</div>
 
-<section class="card"><h2>Open issues</h2>
-  {% for i in charger.openIssues %}<p>{{ i.reason }} <span class="muted">· {{ i.detectedAt | dt }}</span></p>
-  {% else %}<p class="muted">None.</p>{% endfor %}
-</section>
-
-<section class="card"><h2>Confirmed reservations</h2>
+<section class="card">
+  <div class="card-head"><h2>{{ icon('calendar', 18) }} {{ _('Confirmed reservations') }}</h2></div>
   {% for r in active %}
-    <div class="row gap"><span>{{ r.startTime | dt }} · {{ r.estimatedDuration | minutes }} · {{ r.driver.name }}</span>
-      <form method="post" action="{{ url_for('admin.cancel_reservation', reservation_id=r.reservationId) }}">
-        {{ csrf_field() }}<button class="btn small danger">Cancel (override)</button></form></div>
-  {% else %}<p class="muted">None.</p>{% endfor %}
+    <div class="row" style="padding: 8px 0; border-bottom: 1px solid var(--line)">
+      <span>{{ r.startTime | dt }} · {{ r.estimatedDuration | minutes }} · {{ r.driver.name }}</span>
+      <form method="post" action="{{ url_for('admin.cancel_reservation', reservation_id=r.reservationId) }}" data-confirm="{{ _('Cancel this reservation and notify the driver?') }}">
+        {{ csrf_field() }}<button class="btn small soft-danger">{{ _('Cancel (override)') }}</button>
+      </form>
+    </div>
+  {% else %}
+    <p class="muted">{{ _('None.') }}</p>
+  {% endfor %}
 </section>
 {% endblock %}

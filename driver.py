@@ -1,30 +1,29 @@
 """Driver pages: profile (UC-02), vehicle (UC-03), payment methods (UC-04),
 station search (UC-05), history (UC-13) and confirmations (UC-12)."""
+import math
 import re
-from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from adapters import LOCATIONS, MapsAdapter
 from auth import EMAIL_PATTERN, PHONE_PATTERN, driver_required
-from models import (db, ChargingStation, ConnectorType, DigitalConfirmation, PaymentMethod,
-                    PaymentStatus, Reservation, ReservationStatus, SessionStatus,
+from models import (db, ACTIVE_STATUSES, ChargingStation, ConnectorType, DigitalConfirmation, PaymentMethod,
+                    PaymentStatus, Reservation, SessionStatus,
                     StationStatus, User, Vehicle, ChargerStatus)
 
 bp = Blueprint("driver", __name__, url_prefix="/driver")
 
 CARD_TYPES = ["Mada", "Visa", "Mastercard"]
-ACTIVE_STATUSES = (ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN)
 
 
 def positive_number(text, name, errors):
     """A15: reject text and negative values with a clear message."""
     try:
-        value = Decimal(text)
-        if value.is_finite() and value >= 0:
-            return value
-    except InvalidOperation:
-        pass
+        value = float(text)
+    except ValueError:
+        value = -1  # not a number
+    if math.isfinite(value) and value >= 0:
+        return value
     errors[name] = "Enter a number that is zero or more."
     return None
 

@@ -1,14 +1,20 @@
 {% extends "base.html" %}
-{% from "macros.html" import reservation_card %}
-{% block title %}My Reservations{% endblock %}
+{% from "macros.html" import reservation_card, page_head, empty %}
+{% block title %}{{ _('My Reservations') }}{% endblock %}
 {% block content %}
-<h1>My Reservations</h1>
-{% for item in active %}{{ reservation_card(item) }}{% else %}
-  <section class="card"><p class="muted">You have no active reservations.</p>
-    <a class="btn" href="{{ url_for('driver.stations') }}">Find a Station</a></section>
+{% call page_head(_('My Reservations'), _('Upcoming bookings first.')) %}
+  <a class="btn small" href="{{ url_for('driver.stations') }}">{{ icon('plus', 16) }} {{ _('New') }}</a>
+{% endcall %}
+
+{% for item in active %}
+  {{ reservation_card(item) }}
+{% else %}
+  {{ empty('calendar', _('You have no active reservations.'), _('Reserve a charger so it is ready when you arrive.'),
+           url_for('driver.stations'), _('Find a Station')) }}
 {% endfor %}
+
 {% if past %}
-  <h2>Past</h2>
+  <h2 class="section-title">{{ icon('history', 18) }} {{ _('Past') }}</h2>
   {% for item in past %}{{ reservation_card(item) }}{% endfor %}
 {% endif %}
 {% endblock %}

@@ -1,48 +1,66 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}ChargeSpot{% endblock %} · ChargeSpot</title>
-  {% block head %}{% endblock %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-{% set is_admin = g.user and g.user.userType == 'SystemAdmin' %}
-<body class="{{ 'admin' if is_admin else 'driver' }}">
-  <header class="topbar">
-    <a class="brand" href="{{ url_for('index') }}">⚡ ChargeSpot</a>
-    {% if g.user %}
-      <div class="who">
-        <span>{{ g.user.name }}{% if is_admin %} · {{ g.user.role.name }}{% endif %}</span>
-        <form method="post" action="{{ url_for('auth.logout') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn small light">Log out</button>
-        </form>
-      </div>
-    {% endif %}
-  </header>
+{# Layout of every page after log in: drivers get a phone layout, admins a dashboard #}
+{% extends "shell.html" %}
+{% block body %}
+{% set is_admin = g.user is not none and g.user.userType == 'SystemAdmin' %}
+{% set page = request.endpoint or '' %}
+<div class="app {{ 'app-admin' if is_admin else 'app-driver' }}">
 
-  {% if g.user %}
-  <nav class="menu">
-    {% if is_admin %}
-      {% for key, section in admin_sections.items() if g.user.hasPermission(section[1]) %}
-        <a href="{{ url_for('admin.' + key) }}" class="{{ 'active' if request.endpoint == 'admin.' + key }}">{{ section[0] }}</a>
-      {% endfor %}
-    {% else %}
-      {% set page = request.endpoint or '' %}
-      <a href="{{ url_for('driver.home') }}" class="{{ 'active' if page in ('driver.home', 'driver.profile', 'driver.vehicle', 'driver.payments') }}">Home</a>
-      <a href="{{ url_for('driver.stations') }}" class="{{ 'active' if page.startswith('driver.station') }}">Stations</a>
-      <a href="{{ url_for('reservations.index') }}" class="{{ 'active' if request.blueprint == 'reservations' }}">Reservations</a>
-      <a href="{{ url_for('driver.history') }}" class="{{ 'active' if page in ('driver.history', 'driver.confirmation') }}">History</a>
-    {% endif %}
-  </nav>
+  {% if is_admin %}
+  <aside class="sidebar" aria-label="{{ _('Admin menu') }}">
+    <a class="brand" href="{{ url_for('admin.dashboard') }}">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="32" height="32"><span>ChargeSpot</span>
+    </a>
+    <span class="side-label">{{ _('Admin dashboard') }}</span>
+    {% for key, section in admin_sections.items() if g.user.hasPermission(section[1]) %}
+      {% set active = page == 'admin.' ~ key or page in section[3] %}
+      <a class="side-link {{ 'active' if active }}" href="{{ url_for('admin.' ~ key) }}"{% if active %} aria-current="page"{% endif %}>
+        {{ icon(section[2]) }}<span>{{ _(section[0]) }}</span>
+      </a>
+    {% endfor %}
+    <p class="side-foot">ChargeSpot · CS 1350</p>
+  </aside>
   {% endif %}
 
-  <main>
-    {% for category, message in get_flashed_messages(with_categories=true) %}
-      <div class="flash {{ category }}" role="alert">{{ message }}</div>
-    {% endfor %}
-    {% block content %}{% endblock %}
-  </main>
-</body>
-</html>
+  <div class="app-main">
+    <header class="topbar">
+      {% if is_admin %}
+        <span class="topbar-title">{{ _('Admin dashboard') }}</span>
+      {% else %}
+        <a class="brand" href="{{ url_for('index') }}">
+          <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="32" height="32"><span>ChargeSpot</span>
+        </a>
+      {% endif %}
+      <div class="topbar-tools">
+        {% include "partials/tools.html" %}
+        {% if g.user %}
+          <span class="user-chip" title="{{ g.user.email }}">
+            <span class="avatar">{{ g.user.name[:1] | upper }}</span>
+            <span class="user-text"><strong>{{ g.user.name }}</strong>{% if is_admin %}<small>{{ _(g.user.role.name) }}</small>{% endif %}</span>
+          </span>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            {{ csrf_field() }}
+            <button class="tool-btn icon-only" title="{{ _('Log out') }}" aria-label="{{ _('Log out') }}">{{ icon('logout', 18, 'flip') }}</button>
+          </form>
+        {% endif %}
+      </div>
+    </header>
+
+    {% if g.user and not is_admin %}
+    <nav class="tabbar" aria-label="{{ _('Main menu') }}">
+      {% for endpoint, label, icon_name, pages in [
+           ('driver.home', 'Home', 'home', ['driver.home', 'driver.profile', 'driver.vehicle', 'driver.payments']),
+           ('driver.stations', 'Stations', 'pin', ['driver.stations', 'driver.station']),
+           ('reservations.index', 'Reservations', 'calendar', []),
+           ('driver.history', 'History', 'history', ['driver.history', 'driver.confirmation'])] %}
+        {% set active = page in pages or (endpoint == 'reservations.index' and request.blueprint == 'reservations') %}
+        <a class="tab {{ 'active' if active }}" href="{{ url_for(endpoint) }}"{% if active %} aria-current="page"{% endif %}>
+          {{ icon(icon_name) }}<span>{{ _(label) }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+
+    <main class="page stagger">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+{% endblock %}

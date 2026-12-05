@@ -1,18 +1,29 @@
 {% extends "base.html" %}
-{% from "macros.html" import badge %}
-{% block title %}Accounts{% endblock %}
+{% from "macros.html" import badge, page_head %}
+{% block title %}{{ _('Accounts') }}{% endblock %}
 {% block content %}
-<div class="row"><h1>Accounts and Roles</h1>
-  {% if g.user.hasPermission('manage_roles') %}<a class="btn small" href="{{ url_for('admin.new_admin') }}">Add Administrator</a>{% endif %}</div>
-{% for title, users in [('Drivers', drivers), ('Administrators', admins)] %}
-<section class="card scroll"><h2>{{ title }}</h2><table>
-  <thead><tr><th>Name</th><th>E-mail</th><th>Phone</th>{% if title == 'Administrators' %}<th>Role</th>{% endif %}<th>Status</th></tr></thead>
-  <tbody>
-  {% for u in users %}
-    <tr><td><a href="{{ url_for('admin.account', user_id=u.userId) }}">{{ u.name }}</a></td><td>{{ u.email }}</td><td>{{ u.phone }}</td>
-      {% if title == 'Administrators' %}<td>{{ u.role.name }}</td>{% endif %}<td>{{ badge(u.accountStatus) }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table></section>
+{% call page_head(_('Accounts and Roles'), _('Suspend or reinstate drivers, and give each administrator one role.')) %}
+  {% if g.user.hasPermission('manage_roles') %}
+    <a class="btn small" href="{{ url_for('admin.new_admin') }}">{{ icon('plus', 16) }} {{ _('Add Administrator') }}</a>
+  {% endif %}
+{% endcall %}
+
+{% for title, users, show_role in [(_('Drivers'), drivers, false), (_('Administrators'), admins, true)] %}
+<section class="card">
+  <div class="card-head"><h2>{{ icon('users', 18) }} {{ title }} <span class="count">{{ users | length }}</span></h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>{{ _('Name') }}</th><th>{{ _('E-mail') }}</th><th>{{ _('Phone') }}</th>{% if show_role %}<th>{{ _('Role') }}</th>{% endif %}<th>{{ _('Status') }}</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td><a class="cell-name" href="{{ url_for('admin.account', user_id=u.userId) }}"><span class="avatar">{{ u.name[:1] | upper }}</span>{{ u.name }}</a></td>
+        <td class="ltr">{{ u.email }}</td><td class="ltr">{{ u.phone }}</td>
+        {% if show_role %}<td>{{ _(u.role.name) }}</td>{% endif %}
+        <td>{{ badge(u.accountStatus) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 {% endfor %}
 {% endblock %}

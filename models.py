@@ -6,11 +6,9 @@ import sqlite3
 import tempfile
 import uuid
 from datetime import datetime, timedelta
-from decimal import Decimal, ROUND_HALF_UP
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import update
-from sqlalchemy.types import Integer, TypeDecorator
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import config
@@ -23,23 +21,9 @@ class DomainError(Exception):
     """A business rule was broken. The message is shown to the user."""
 
 
-def cents(value):
-    return Decimal(value).quantize(Decimal("0.01"), ROUND_HALF_UP)
-
-
 # ---------- Column helpers ----------
-class Money(TypeDecorator):
-    """Exact decimal with 2 places (SQLite has no decimal type, so we store value x 100)."""
-    impl = Integer
-    cache_ok = True
-
-    def process_bind_param(self, value, dialect):
-        if value is None:
-            return None
-        return int((Decimal(str(value)) * 100).quantize(Decimal("1"), ROUND_HALF_UP))
-
-    def process_result_value(self, value, dialect):
-        return None if value is None else Decimal(value) / 100
+# A number with 2 decimal places, used for money and energy
+Money = db.Numeric(10, 2, asdecimal=False)
 
 
 def uuid_pk():
@@ -87,6 +71,10 @@ class ReservationStatus(Label):
     CANCELED_BY_DRIVER = "Canceled by Driver"
     CANCELED_NO_SHOW = "Canceled (No-Show)"
     CANCELED_BY_ADMIN = "Canceled by Admin"
+
+
+# Reservations in these states still occupy their time window
+ACTIVE_STATUSES = [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN]
 
 
 class SessionStatus(Label):
@@ -190,16 +178,30 @@ class Driver(User):
         """UC-05: list of (station, distance, matching chargers), nearest first."""
         results = []
         for station in ChargingStation.query.filter_by(status=StationStatus.ACTIVE):
-            chargers = [c for c in station.chargers
-                        if c.status != ChargerStatus.OUT_OF_SERVICE
-                        and (connectorType is None or c.connectorType == connectorType)
-                        and (maxPrice is None or c.pricePerKWh <= maxPrice)
-                        and (not availableOnly or c.status == ChargerStatus.AVAILABLE)]
+            # Keep only the chargers that pass every filter
+            chargers = []
+            for charger in station.chargers:
+                if charger.status == ChargerStatus.OUT_OF_SERVICE:
+                    continue
+                if connectorType is not None and charger.connectorType != connectorType:
+                    continue
+                if maxPrice is not None and charger.pricePerKWh > maxPrice:
+                    continue
+                if availableOnly and charger.status != ChargerStatus.AVAILABLE:
+                    continue
+                chargers.append(charger)
+
             distance = MapsAdapter.distance_km(latitude, longitude,
                                                station.latitude, station.longitude)
-            if chargers and (maxDistance is None or distance <= maxDistance):
+            too_far = maxDistance is not None and distance > maxDistance
+            if chargers and not too_far:
                 results.append((station, distance, chargers))
-        return sorted(results, key=lambda item: item[1])
+
+        def by_distance(result):
+            return result[1]
+
+        results.sort(key=by_distance)
+        return results
 
     def reserveCharger(self, chargerId, startTime, minutes):
         reservation = Reservation(driverId=self.userId, chargerId=chargerId, startTime=startTime,
@@ -369,35 +371,44 @@ class ChargingStation(db.Model):
 
     def addCharger(self, connectorType, powerType, pricePerKWh, operational=False):
         """A3: new ports are Out of Service unless a manual status check confirms otherwise."""
-        first = not self.chargers
+        is_first_charger = len(self.chargers) == 0
         charger = Charger(connectorType=connectorType, powerType=powerType,
-                          pricePerKWh=pricePerKWh,
-                          status=ChargerStatus.AVAILABLE if operational
-                          else ChargerStatus.OUT_OF_SERVICE,
-                          lastSensorUpdate=datetime.now() if operational else None)
+                          pricePerKWh=pricePerKWh, status=ChargerStatus.OUT_OF_SERVICE)
         self.chargers.append(charger)
-        if first:
+        if is_first_charger:
             self.status = StationStatus.ACTIVE  # A1.2
-        db.session.flush()
-        if not operational:
+        db.session.flush()  # send to the database so the charger gets its id
+
+        if operational:
+            charger.status = ChargerStatus.AVAILABLE
+            charger.lastSensorUpdate = datetime.now()
+        else:
             charger.flagForInspection("New charger waiting for a manual status check")
         return charger
 
     def remove(self):
         """A2: not allowed with an active reservation. Stations with history are only
         deactivated, so that old reservations and payments stay correct."""
-        reservations = [r for c in self.chargers for r in c.reservations]
-        if any(r.status in (ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN)
-               for r in reservations):
-            raise DomainError("This station has an active reservation and cannot be removed.")
-        if reservations:
+        has_history = False
+        for charger in self.chargers:
+            for reservation in charger.reservations:
+                if reservation.status in ACTIVE_STATUSES:
+                    raise DomainError(
+                        "This station has an active reservation and cannot be removed.")
+                has_history = True
+
+        if has_history:
             self.status = StationStatus.INACTIVE
             for charger in self.chargers:
                 charger.status = ChargerStatus.OUT_OF_SERVICE
             return "deactivated"
+
+        # No history: delete the readings and issues first, then chargers, then the station
         for charger in list(self.chargers):
-            for item in charger.sensorReadings + charger.issues:
-                db.session.delete(item)
+            for reading in charger.sensorReadings:
+                db.session.delete(reading)
+            for issue in charger.issues:
+                db.session.delete(issue)
             db.session.delete(charger)
         db.session.delete(self)
         return "deleted"
@@ -429,9 +440,13 @@ class Charger(db.Model):
         """UC-07: reservations that overlap the window [start, end)."""
         active = Reservation.query.filter(
             Reservation.chargerId == self.chargerId,
-            Reservation.status.in_([ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN]))
-        return [r for r in active
-                if r.reservationId != excludeId and r.startTime < end and start < r.endTime]
+            Reservation.status.in_(ACTIVE_STATUSES))
+        found = []
+        for reservation in active:
+            # excludeId: when modifying, a reservation must not conflict with itself
+            if reservation.reservationId != excludeId and reservation.overlaps(start, end):
+                found.append(reservation)
+        return found
 
     def activeSession(self):
         return (ChargingSession.query.join(Reservation)
@@ -453,73 +468,102 @@ class Charger(db.Model):
             return "This charger is not available at the selected time."
         return None
 
-    def nextFreeTimes(self, start, duration, excludeId=None, count=3):
-        """Suggest later start times on this charger (Table 6, extension 4a)."""
-        later = self.conflicts(start, start + timedelta(days=2), excludeId)
-        candidates = sorted({r.endTime for r in later} | {start + timedelta(minutes=15)})
-        free = []
-        for time in candidates:
-            if time.second or time.microsecond:
-                time = time.replace(second=0, microsecond=0) + timedelta(minutes=1)
-            if not self.conflicts(time, time + duration, excludeId) and time not in free:
-                free.append(time)
-        return free[:count]
+    def nextFreeTimes(self, start, duration, excludeId=None):
+        """Suggest up to 3 later start times (Table 6, extension 4a)."""
+        # Possible times: 15 minutes later, or right after another reservation ends
+        candidates = [start + timedelta(minutes=15)]
+        for reservation in self.conflicts(start, start + timedelta(days=2), excludeId):
+            candidates.append(reservation.endTime)
+
+        free_times = []
+        for time in sorted(candidates):
+            is_free = not self.conflicts(time, time + duration, excludeId)
+            if is_free and time not in free_times:
+                free_times.append(time)
+        return free_times[:3]
 
     def estimateCost(self, minutes, vehicle):
-        energy = min(Decimal(config.POWER_KW[self.powerType.value] * minutes) / 60,
-                     vehicle.batteryCapacityKWh)
-        return cents(energy * self.pricePerKWh) + config.SERVICE_CHARGE
+        energy = config.POWER_KW[self.powerType.value] * minutes / 60
+        energy = min(energy, vehicle.batteryCapacityKWh)
+        return round(energy * self.pricePerKWh + config.SERVICE_CHARGE, 2)
 
     @property
     def openIssues(self):
-        return [i for i in self.issues if i.status == IssueStatus.OPEN]
+        return [issue for issue in self.issues if issue.status == IssueStatus.OPEN]
 
     def flagForInspection(self, reason):
         """Add an item to the admin's queue (once per open reason)."""
-        if not any(i.reason == reason for i in self.openIssues):
-            self.issues.append(ChargerIssue(reason=reason, status=IssueStatus.OPEN))
+        for issue in self.openIssues:
+            if issue.reason == reason:
+                return
+        self.issues.append(ChargerIssue(reason=reason, status=IssueStatus.OPEN))
 
     def updateStatus(self, reported):
         """UC-17: apply one simulated IoT sensor signal."""
-        now = datetime.now()
-        reading = SensorReading(reportedStatus=reported, receivedAt=now)
+        # 1. Save the reading
+        reading = SensorReading(reportedStatus=reported, receivedAt=datetime.now())
         reading.validate()
         self.sensorReadings.append(reading)
-        self.lastSensorUpdate = now
-        if self.status == ChargerStatus.UNKNOWN:  # the signal is back
-            for issue in self.openIssues:
-                if issue.reason.startswith("No sensor signal"):
-                    issue.resolve()
-            self.status = ChargerStatus.AVAILABLE
-        session = self.activeSession()
-        booked = [r for r in self.conflicts(now, now + timedelta(days=366))
-                  if r.status == ReservationStatus.CONFIRMED]
+        self.lastSensorUpdate = reading.receivedAt
+        if self.status == ChargerStatus.UNKNOWN:
+            self._signalIsBack()
 
+        # 2. Change the status according to the signal
+        session = self.activeSession()
         if reported == ChargerStatus.OUT_OF_SERVICE:
-            self.status = reported
-            self.flagForInspection("Sensor reported Out of Service")
-            if booked or session:
-                self.flagForInspection("Conflict: Out of Service signal while a reservation exists")
+            self._sensorOutOfService(session)
         elif reported == ChargerStatus.OCCUPIED:
-            if not session and any(r.startTime <= now for r in booked):
-                self.flagForInspection("Conflict: Occupied signal during a reservation "
-                                       "without check-in")
-            self.status = reported
-        elif not (self.status == ChargerStatus.OUT_OF_SERVICE and self.openIssues):
-            self.status = ChargerStatus.AVAILABLE  # a broken charger waits for the admin
+            self._sensorOccupied(session)
+        else:
+            self._sensorAvailable()
         db.session.flush()
+
+        # 3. Any signal other than Occupied means the vehicle was disconnected
         if session and reported != ChargerStatus.OCCUPIED:
-            session.complete()  # the vehicle was disconnected
+            session.complete()
         self.refreshStatus()
         db.session.commit()
 
+    def _signalIsBack(self):
+        for issue in self.openIssues:
+            if issue.reason.startswith("No sensor signal"):
+                issue.resolve()
+        self.status = ChargerStatus.AVAILABLE
+
+    def _upcomingReservations(self):
+        """Confirmed reservations that have not ended yet."""
+        now = datetime.now()
+        reservations = self.conflicts(now, now + timedelta(days=366))
+        return [r for r in reservations if r.status == ReservationStatus.CONFIRMED]
+
+    def _sensorOutOfService(self, session):
+        self.status = ChargerStatus.OUT_OF_SERVICE
+        self.flagForInspection("Sensor reported Out of Service")
+        if session or self._upcomingReservations():
+            self.flagForInspection("Conflict: Out of Service signal while a reservation exists")
+
+    def _sensorOccupied(self, session):
+        if session is None:
+            for reservation in self._upcomingReservations():
+                if reservation.startTime <= datetime.now():
+                    self.flagForInspection("Conflict: Occupied signal during a reservation "
+                                           "without check-in")
+        self.status = ChargerStatus.OCCUPIED
+
+    def _sensorAvailable(self):
+        # A broken charger stays Out of Service until the admin resolves its issues
+        if self.status == ChargerStatus.OUT_OF_SERVICE and self.openIssues:
+            return
+        self.status = ChargerStatus.AVAILABLE
+
     def checkStale(self, timeoutMinutes):
         """A4.3: no signal for too long -> Unknown and flagged for inspection."""
-        if (self.status in (ChargerStatus.AVAILABLE, ChargerStatus.RESERVED,
-                            ChargerStatus.OCCUPIED)
-                and self.lastSensorUpdate
-                and datetime.now() - self.lastSensorUpdate > timedelta(minutes=timeoutMinutes)
-                and not self.activeSession()):
+        if self.status in (ChargerStatus.OUT_OF_SERVICE, ChargerStatus.UNKNOWN):
+            return
+        if self.lastSensorUpdate is None or self.activeSession():
+            return
+        silent_for = datetime.now() - self.lastSensorUpdate
+        if silent_for > timedelta(minutes=timeoutMinutes):
             self.status = ChargerStatus.UNKNOWN
             self.flagForInspection("No sensor signal: manual inspection needed")
 
@@ -548,9 +592,10 @@ class Charger(db.Model):
             self.status = ChargerStatus.OCCUPIED
         elif self.status in (ChargerStatus.AVAILABLE, ChargerStatus.RESERVED):
             now = datetime.now()
-            reserved = any(r.status == ReservationStatus.CONFIRMED
-                           for r in self.conflicts(now, now + timedelta(seconds=1)))
-            self.status = ChargerStatus.RESERVED if reserved else ChargerStatus.AVAILABLE
+            self.status = ChargerStatus.AVAILABLE
+            for reservation in self.conflicts(now, now + timedelta(seconds=1)):
+                if reservation.status == ReservationStatus.CONFIRMED:
+                    self.status = ChargerStatus.RESERVED
 
 
 class SensorReading(db.Model):
@@ -614,6 +659,10 @@ class Reservation(db.Model):
     def checkInDeadline(self):
         return self.startTime + timedelta(minutes=self.gracePeriodMinutes)
 
+    def overlaps(self, start, end):
+        """True if this reservation shares any time with the window [start, end)."""
+        return self.startTime < end and start < self.endTime
+
     @property
     def canChange(self):
         """D6: only before the reserved window begins."""
@@ -644,8 +693,9 @@ class Reservation(db.Model):
         if reason:
             raise DomainError(reason)
         for other in driver.reservations:
-            if (other.reservationId != excludeId and other.startTime < end and start < other.endTime
-                    and other.status in (ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN)):
+            if other.reservationId == excludeId or other.status not in ACTIVE_STATUSES:
+                continue
+            if other.overlaps(start, end):
                 raise DomainError("You already have another reservation at this time.")
 
     def confirm(self):
@@ -672,8 +722,9 @@ class Reservation(db.Model):
             self.driverId = driverId
             db.session.add(self)
             db.session.flush()
-            for item in {charger, old_charger or charger}:
-                item.refreshStatus()
+            charger.refreshStatus()
+            if old_charger and old_charger != charger:
+                old_charger.refreshStatus()
             confirmation = DigitalConfirmation.generate(self, ConfirmationType.BOOKING)
             db.session.commit()
         except Exception:
@@ -752,10 +803,11 @@ class ChargingSession(db.Model):
     def progress(self):
         """Simulated meter: (energy delivered so far, energy needed to fill the battery)."""
         battery = self.reservation.driver.vehicle.batteryCapacityKWh
-        needed = cents(battery * (1 - config.START_BATTERY_LEVEL))
-        seconds = Decimal(str((datetime.now() - self.checkInTime).total_seconds()))
+        needed = round(battery * (1 - config.START_BATTERY_LEVEL), 2)
+        seconds = (datetime.now() - self.checkInTime).total_seconds()
+        minutes = seconds * config.SIM_MINUTES_PER_SECOND
         power = config.POWER_KW[self.reservation.charger.powerType.value]
-        energy = cents(seconds * config.SIM_MINUTES_PER_SECOND * power / 60)
+        energy = round(power * minutes / 60, 2)
         return min(energy, needed), needed
 
     def complete(self):
@@ -786,8 +838,8 @@ class ChargingSession(db.Model):
 
     def calculateCost(self):
         """Total = kWh x price per kWh (base fee) + service charge."""
-        base = cents(self.energyDeliveredKWh * self.reservation.charger.pricePerKWh)
-        self.totalCost = base + config.SERVICE_CHARGE
+        base = round(self.energyDeliveredKWh * self.reservation.charger.pricePerKWh, 2)
+        self.totalCost = round(base + config.SERVICE_CHARGE, 2)
         return base, config.SERVICE_CHARGE
 
 
@@ -927,8 +979,11 @@ class BackupRecord(db.Model):
             try:
                 if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                     raise DomainError("Recovery test failed: the backup file is damaged.")
-                return {table: connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
-                        for table in ("User", "ChargingStation", "Charger", "Reservation")}
+                counts = {}
+                for table in ("User", "ChargingStation", "Charger", "Reservation"):
+                    query = f'SELECT COUNT(*) FROM "{table}"'
+                    counts[table] = connection.execute(query).fetchone()[0]
+                return counts
             except sqlite3.Error:
                 raise DomainError("Recovery test failed: the backup file is damaged.")
             finally:

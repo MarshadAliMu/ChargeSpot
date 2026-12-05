@@ -1,21 +1,21 @@
 {% extends "base.html" %}
-{% from "macros.html" import field %}
-{% block title %}My Vehicle{% endblock %}
+{% from "macros.html" import field, page_head, error_text %}
+{% block title %}{{ _('My Vehicle') }}{% endblock %}
 {% block content %}
-<h1>My Vehicle</h1>
-<form method="post" class="card" novalidate>
+{{ page_head(_('My Vehicle'), _('We use it to show you chargers that fit your car.'), url_for('driver.home')) }}
+<form method="post" class="card form-stack" novalidate>
   {{ csrf_field() }}
-  {{ field('plate', 'Plate number', form.plate, errors, hint='ABC 1234') }}
-  {{ field('battery', 'Battery capacity (kWh)', form.battery, errors, hint='75') }}
-  <label>Connector type
-    <select name="connector">
-      <option value="">Select…</option>
+  {{ field('plate', _('Plate number'), form.plate, errors, hint='ABC 1234', direction='ltr') }}
+  {{ field('battery', _('Battery capacity (kWh)'), form.battery, errors, hint='75', direction='ltr', mode='decimal') }}
+  <fieldset class="field {{ 'has-error' if errors.connector }}">
+    <legend>{{ _('Connector type') }}</legend>
+    <div class="pills">
       {% for c in connectors %}
-        <option value="{{ c.name }}" {{ 'selected' if form.connector == c.name }}>{{ c.label }}</option>
+        <label class="pill"><input type="radio" name="connector" value="{{ c.name }}" {{ 'checked' if form.connector == c.name }}><span>{{ c.label }}</span></label>
       {% endfor %}
-    </select>
-  </label>
-  {% if errors.connector %}<p class="field-error">{{ errors.connector }}</p>{% endif %}
-  <button class="btn">Save Vehicle</button>
+    </div>
+    {{ error_text(errors, 'connector') }}
+  </fieldset>
+  <button class="btn block">{{ icon('check', 18) }} {{ _('Save Vehicle') }}</button>
 </form>
 {% endblock %}

@@ -1,34 +1,43 @@
 {% extends "base.html" %}
-{% from "macros.html" import field %}
-{% block title %}Payment Methods{% endblock %}
+{% from "macros.html" import field, page_head, error_text %}
+{% block title %}{{ _('Payment Methods') }}{% endblock %}
 {% block content %}
-<h1>Payment Methods</h1>
-{% for method in g.user.activeMethods %}
-  <section class="card row">
-    <span>{{ method.type }} ending in {{ method.lastFour }}</span>
-    <span class="actions">
-      <a href="{{ url_for('driver.payments', method_id=method.paymentMethodId) }}">Edit</a>
-      <form method="post" action="{{ url_for('driver.delete_payment', method_id=method.paymentMethodId) }}">
-        {{ csrf_field() }}<button class="btn small danger">Delete</button>
-      </form>
-    </span>
-  </section>
-{% else %}
-  <p class="muted">No payment method saved yet.</p>
-{% endfor %}
+{{ page_head(_('Payment Methods'), _('Cards are kept as secure tokens, never as full numbers.'), url_for('driver.home')) }}
 
-<form method="post" class="card" novalidate>
+<div class="grid stagger" style="--min: 250px">
+  {% for method in g.user.activeMethods %}
+    <article class="pay-card {{ method.type | lower | replace(' ', '-') }}">
+      <div class="row"><span class="pay-type">{{ _(method.type) }}</span>{{ icon('card', 24) }}</div>
+      <span class="pay-number">•••• •••• •••• {{ method.lastFour }}</span>
+      <span class="sr-only">{{ _('{type} ending in {last}', type=_(method.type), last=method.lastFour) }}</span>
+      <div class="row pay-actions">
+        <a class="pay-link" href="{{ url_for('driver.payments', method_id=method.paymentMethodId) }}">{{ icon('edit', 15) }} {{ _('Edit') }}</a>
+        <form method="post" action="{{ url_for('driver.delete_payment', method_id=method.paymentMethodId) }}"
+              data-confirm="{{ _('Delete this payment method?') }}">
+          {{ csrf_field() }}<button class="pay-link">{{ icon('trash', 15) }} {{ _('Delete') }}</button>
+        </form>
+      </div>
+    </article>
+  {% else %}
+    <p class="muted">{{ _('No payment method saved yet.') }}</p>
+  {% endfor %}
+</div>
+
+<form method="post" class="card form-stack" novalidate{% if editing %} data-scroll-here{% endif %}>
   {{ csrf_field() }}
-  <h2>{{ 'Edit card ending in ' ~ editing.lastFour if editing else 'Add a payment method' }}</h2>
-  <label>Card type
+  <h2>{{ _('Edit card ending in {last}', last=editing.lastFour) if editing else _('Add a payment method') }}</h2>
+  <label class="field {{ 'has-error' if errors.type }}"><span>{{ _('Card type') }}</span>
     <select name="type">
-      {% for t in card_types %}<option {{ 'selected' if editing and editing.type == t }}>{{ t }}</option>{% endfor %}
+      {% for t in card_types %}<option value="{{ t }}" {{ 'selected' if editing and editing.type == t }}>{{ _(t) }}</option>{% endfor %}
     </select>
+    {{ error_text(errors, 'type') }}
   </label>
-  {% if errors.type %}<p class="field-error">{{ errors.type }}</p>{% endif %}
-  {{ field('number', 'Card number' ~ (' (leave empty to keep it)' if editing else ''), '', errors, hint='16 digits') }}
-  <p class="demo">Simulated gateway: use a made-up number, never a real card. Only the last 4 digits and a
-    token are stored. Numbers ending in 0000 are declined.</p>
-  <button class="btn">Save</button>
+  {{ field('number', _('Card number') ~ (' ' ~ _('(leave empty to keep it)') if editing else ''), '', errors,
+           hint=_('16 digits'), direction='ltr', mode='numeric') }}
+  <p class="demo">{{ icon('alert', 16) }} {{ _('Simulated gateway: use a made-up number, never a real card. Numbers ending in 0000 are declined.') }}</p>
+  <div class="btn-row">
+    <button class="btn">{{ icon('check', 18) }} {{ _('Save') }}</button>
+    {% if editing %}<a class="btn outline" href="{{ url_for('driver.payments') }}">{{ _('Cancel') }}</a>{% endif %}
+  </div>
 </form>
 {% endblock %}

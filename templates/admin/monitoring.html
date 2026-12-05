@@ -1,42 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Usage Monitoring{% endblock %}
+{% from "macros.html" import page_head %}
+{% block title %}{{ _('Usage Monitoring') }}{% endblock %}
 {% block content %}
-<h1>Utilization and Occupancy</h1>
-<form method="get" class="card inline">
-  <label>From <input type="date" name="start" value="{{ start or '' }}"></label>
-  <label>To <input type="date" name="end" value="{{ end or '' }}"></label>
-  <label>Minimum % <input name="low" value="{{ '%g' | format(low) }}"></label>
-  <label>Maximum % <input name="high" value="{{ '%g' | format(high) }}"></label>
-  <button class="btn small">Show</button>
+{{ page_head(_('Utilization and Occupancy'), _('Utilization: share of the period spent charging. Occupancy: share of the period booked by used reservations.')) }}
+
+<form method="get" class="card form-grid">
+  <label class="field"><span>{{ _('From') }}</span><input type="date" name="start" value="{{ start or '' }}"></label>
+  <label class="field"><span>{{ _('To') }}</span><input type="date" name="end" value="{{ end or '' }}"></label>
+  <label class="field"><span>{{ _('Minimum %') }}</span><input name="low" value="{{ '%g' | format(low) }}" dir="ltr" inputmode="decimal"></label>
+  <label class="field"><span>{{ _('Maximum %') }}</span><input name="high" value="{{ '%g' | format(high) }}" dir="ltr" inputmode="decimal"></label>
+  <button class="btn">{{ icon('sliders', 18) }} {{ _('Show') }}</button>
 </form>
-{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
-<p class="muted">Utilization: share of the period spent charging. Occupancy: share of the period booked by used reservations.</p>
+{% if error %}<div class="notice error">{{ icon('alert', 20) }}<span>{{ _(error) }}</span></div>{% endif %}
 
-{% macro mark(value) %}
-  {% if value < low %}<span class="badge pending">▼ Under-used</span>
-  {% elif value > high %}<span class="badge failed">▲ Over-loaded</span>
-  {% else %}<span class="badge available">Normal</span>{% endif %}
+{% macro level(value) %}
+  {% if value < low %}<span class="badge pending">▼ {{ _('Under-used') }}</span>
+  {% elif value > high %}<span class="badge failed">▲ {{ _('Over-loaded') }}</span>
+  {% else %}<span class="badge available">{{ _('Normal') }}</span>{% endif %}
 {% endmacro %}
-{% macro meter(value) %}<progress max="100" value="{{ value }}"></progress> {{ '%.1f' | format(value) }}%{% endmacro %}
+{% macro meter(value) %}
+  <div class="meter-cell"><div class="meter"><span style="width: {{ value }}%"></span></div><span class="ltr">{{ '%.1f' | format(value) }}%</span></div>
+{% endmacro %}
 
-<section class="card scroll"><h2>By station</h2><table>
-  <thead><tr><th>Station</th><th>Chargers</th><th>Sessions</th><th>Utilization</th><th>Occupancy</th><th>Level</th></tr></thead>
-  <tbody>
-  {% for s in stations %}
-    <tr><td>{{ s.station.name }}</td><td>{{ s.chargers }}</td><td>{{ s.sessions }}</td>
-      <td>{{ meter(s.utilization) }}</td><td>{{ '%.1f' | format(s.occupancy) }}%</td><td>{{ mark(s.utilization) }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table></section>
-
-<section class="card scroll"><h2>By charger</h2><table>
-  <thead><tr><th>Station</th><th>Charger</th><th>Sessions</th><th>Utilization</th><th>Occupancy</th><th>Level</th></tr></thead>
-  <tbody>
-  {% for r in chargers %}
-    <tr><td>{{ r.charger.station.name }}</td><td>{{ r.charger.shortId }} {{ r.charger.connectorType.label }}</td>
-      <td>{{ r.sessions }}</td><td>{{ meter(r.utilization) }}</td><td>{{ '%.1f' | format(r.occupancy) }}%</td>
-      <td>{{ mark(r.utilization) }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table></section>
+{% for title, rows, by_station in [(_('By station'), stations, true), (_('By charger'), chargers, false)] %}
+<section class="card">
+  <div class="card-head"><h2>{{ icon('activity', 18) }} {{ title }}</h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>{{ _('Station') }}</th><th>{{ _('Chargers') if by_station else _('Charger') }}</th><th>{{ _('Sessions') }}</th>
+      <th>{{ _('Utilization') }}</th><th>{{ _('Occupancy') }}</th><th>{{ _('Level') }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.station.name if by_station else r.charger.station.name }}</td>
+        <td>{% if by_station %}{{ r.chargers }}{% else %}<span class="ltr">{{ r.charger.shortId }}</span> {{ r.charger.connectorType.label }}{% endif %}</td>
+        <td>{{ r.sessions }}</td>
+        <td>{{ meter(r.utilization) }}</td>
+        <td class="ltr">{{ '%.1f' | format(r.occupancy) }}%</td>
+        <td>{{ level(r.utilization) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endfor %}
 {% endblock %}

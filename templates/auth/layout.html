@@ -1,0 +1,51 @@
+{# Layout of the log-in pages: animated picture on one side, the form on the other #}
+{% extends "shell.html" %}
+{% block body %}
+<div class="auth">
+  <section class="auth-hero">
+    <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+    <a class="brand" href="{{ url_for('index') }}">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="32" height="32"><span>ChargeSpot</span>
+    </a>
+    <div>
+      <p class="eyebrow">{{ _('EV charging made predictable') }}</p>
+      <h1 class="hero-title">{{ _('Find it. Reserve it.') }}<br><span class="glow-text">{{ _('Charge it.') }}</span></h1>
+      <p class="hero-sub">{{ _('Live charger status, a 15-minute reservation hold and instant digital receipts.') }}</p>
+    </div>
+
+    <div class="hero-visual" aria-hidden="true">
+      {# A charger sending energy through a cable into a battery #}
+      <svg viewBox="0 0 420 220">
+        <defs>
+          <linearGradient id="hero-lime" x1="0" x2="1">
+            <stop offset="0" stop-color="#6cc417"/><stop offset="1" stop-color="#c2f03a"/>
+          </linearGradient>
+        </defs>
+        <rect x="24" y="24" width="96" height="172" rx="18" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.25)"/>
+        <rect x="40" y="42" width="64" height="48" rx="10" fill="url(#hero-lime)"/>
+        <path d="M76 50 62 69h9l-3 14 14-19h-9z" fill="#0b1a10"/>
+        <circle class="led" cx="72" cy="112" r="6" fill="#c2f03a"/>
+        <rect x="44" y="132" width="56" height="6" rx="3" fill="rgba(255,255,255,.15)"/>
+        <rect x="44" y="146" width="38" height="6" rx="3" fill="rgba(255,255,255,.15)"/>
+        <path d="M120 160C190 160 200 96 262 112" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="9" stroke-linecap="round"/>
+        <path class="energy" d="M120 160C190 160 200 96 262 112" fill="none" stroke="#c2f03a" stroke-width="3" stroke-linecap="round"/>
+        <rect x="262" y="82" width="124" height="60" rx="14" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.5)" stroke-width="2"/>
+        <rect x="389" y="100" width="9" height="24" rx="4" fill="rgba(255,255,255,.5)"/>
+        <rect class="battery-anim" x="270" y="90" width="108" height="44" rx="9" fill="url(#hero-lime)"/>
+        <path d="M330 96 317 114h9l-3 14 13-19h-9z" fill="#0b1a10" opacity=".85"/>
+      </svg>
+    </div>
+
+    <ul class="hero-points">
+      <li>{{ icon('pin') }}{{ _('Nearest stations first') }}</li>
+      <li>{{ icon('clock') }}{{ _('15-minute check-in window') }}</li>
+      <li>{{ icon('activity') }}{{ _('Live charger status') }}</li>
+    </ul>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-tools">{% include "partials/tools.html" %}</div>
+    <div class="auth-card stagger">{% block content %}{% endblock %}</div>
+  </section>
+</div>
+{% endblock %}

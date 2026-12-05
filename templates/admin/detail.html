@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "admin/macros.html" import table %}
-{% block title %}{{ title }}{% endblock %}
+{% from "macros.html" import page_head %}
+{% block title %}{{ _(title) }}{% endblock %}
 {% block content %}
-<h1>{{ title }}</h1>
+{{ page_head(_(title), '', url_for('admin.dashboard')) }}
 <section class="card">{{ table(headers, rows) }}</section>
-<a href="{{ url_for('admin.dashboard') }}">Back to the dashboard</a>
 {% endblock %}

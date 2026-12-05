@@ -1,31 +1,41 @@
 {% extends "base.html" %}
-{% from "macros.html" import badge %}
-{% block title %}IoT Simulator{% endblock %}
+{% from "macros.html" import badge, page_head %}
+{% block title %}{{ _('IoT Simulator') }}{% endblock %}
 {% block content %}
-<h1>IoT Sensor Simulator</h1>
-<p class="muted">Each button sends one simulated sensor signal. Conflicts with reservations appear in the Out of Service page.</p>
-<div class="row">
-  <form method="post" class="card inline">{{ csrf_field() }}
-    <label>Show Unknown after (minutes without a signal)
-      <input type="number" name="minutes" min="1" value="{{ settings.sensor_timeout_minutes }}"></label>
-    <button class="btn small" name="action" value="timeout">Save</button></form>
-  <form method="post" class="card inline">{{ csrf_field() }}
-    <button class="btn small" name="action" value="heartbeat">Send signal from all working sensors</button></form>
+{{ page_head(_('IoT Sensor Simulator'), _('Each button sends one simulated sensor signal. Conflicts with reservations appear in the Out of Service page.')) }}
+
+<div class="grid" style="--min: 300px">
+  <form method="post" class="card inline">
+    {{ csrf_field() }}
+    <label class="field"><span>{{ _('Show Unknown after (minutes without a signal)') }}</span>
+      <input type="number" name="minutes" min="1" value="{{ settings.sensor_timeout_minutes }}" dir="ltr"></label>
+    <button class="btn" name="action" value="timeout">{{ _('Save') }}</button>
+  </form>
+  <form method="post" class="card inline">
+    {{ csrf_field() }}
+    <p class="muted grow">{{ _('Every working sensor reports that its charger is available.') }}</p>
+    <button class="btn dark" name="action" value="heartbeat">{{ icon('radio', 18) }} {{ _('Send signal from all working sensors') }}</button>
+  </form>
 </div>
-<section class="card scroll"><table>
-  <thead><tr><th>Station</th><th>Charger</th><th>Status</th><th>Last signal</th><th>Send signal</th></tr></thead>
-  <tbody>
+
+<div class="grid stagger" style="--min: 270px">
   {% for c in chargers %}
-    <tr><td>{{ c.station.name }}</td><td>{{ c.shortId }} {{ c.connectorType.label }}</td><td>{{ badge(c.status) }}</td>
-      <td>{{ c.lastSensorUpdate | dt if c.lastSensorUpdate else 'never' }}</td>
-      <td><form method="post" class="actions">{{ csrf_field() }}
+    <section class="card iot-card">
+      <div class="row">
+        <div><strong>{{ c.station.name }}</strong>
+          <p class="muted"><span class="ltr">{{ c.shortId }}</span> · {{ c.connectorType.label }} {{ c.powerType.label }}</p></div>
+        {{ badge(c.status) }}
+      </div>
+      <p class="muted">{{ icon('radio', 15) }} {{ _('Last signal') }}: {{ c.lastSensorUpdate | dt if c.lastSensorUpdate else _('never') }}</p>
+      <form method="post" class="segmented">
+        {{ csrf_field() }}
         <input type="hidden" name="charger" value="{{ c.chargerId }}">
-        <button class="btn small" name="action" value="AVAILABLE">Available</button>
-        <button class="btn small" name="action" value="OCCUPIED">Occupied</button>
-        <button class="btn small danger" name="action" value="OUT_OF_SERVICE">Out of Service</button>
-        <button class="btn small outline" name="action" value="silent">Go silent</button>
-      </form></td></tr>
+        <button class="seg-btn ok" name="action" value="AVAILABLE">{{ _('Available') }}</button>
+        <button class="seg-btn info" name="action" value="OCCUPIED">{{ _('Occupied') }}</button>
+        <button class="seg-btn bad" name="action" value="OUT_OF_SERVICE">{{ _('Out of Service') }}</button>
+        <button class="seg-btn" name="action" value="silent">{{ _('Go silent') }}</button>
+      </form>
+    </section>
   {% endfor %}
-  </tbody>
-</table></section>
+</div>
 {% endblock %}

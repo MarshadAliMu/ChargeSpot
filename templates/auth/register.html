@@ -1,20 +1,19 @@
-{% extends "base.html" %}
-{% block title %}Create Account{% endblock %}
+{% extends "auth/layout.html" %}
+{% from "macros.html" import field %}
+{% block title %}{{ _('Create Account') }}{% endblock %}
 {% block content %}
-<section class="card narrow">
-  <h1>Create a Driver Account</h1>
-  <form method="post" novalidate>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% for field, text, type in [('name', 'Full name', 'text'), ('email', 'E-mail', 'email'),
-                                 ('phone', 'Phone number', 'tel'), ('password', 'Password', 'password'),
-                                 ('confirm', 'Confirm password', 'password')] %}
-      <label>{{ text }}
-        <input type="{{ type }}" name="{{ field }}" value="{{ form[field] if type != 'password' else '' }}" required>
-      </label>
-      {% if errors[field] %}<p class="field-error">{{ errors[field] }}</p>{% endif %}
-    {% endfor %}
-    <button class="btn">Create Account</button>
-  </form>
-  <p class="muted">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
-</section>
+<div>
+  <h2 class="auth-title">{{ _('Create a Driver Account') }}</h2>
+  <p class="muted">{{ _('It takes less than a minute.') }}</p>
+</div>
+<form method="post" class="form-stack mt" novalidate>
+  {{ csrf_field() }}
+  {{ field('name', _('Full name'), form.name, errors) }}
+  {{ field('email', _('E-mail'), form.email, errors, 'email', direction='ltr') }}
+  {{ field('phone', _('Phone number'), form.phone, errors, 'tel', direction='ltr') }}
+  {{ field('password', _('Password'), '', errors, 'password', direction='ltr') }}
+  {{ field('confirm', _('Confirm password'), '', errors, 'password', direction='ltr') }}
+  <button class="btn block big">{{ _('Create Account') }}</button>
+</form>
+<p class="muted center mt">{{ _('Already registered?') }} <a href="{{ url_for('auth.login') }}">{{ _('Log in') }}</a></p>
 {% endblock %}

@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% from "macros.html" import field %}
-{% block title %}My Profile{% endblock %}
+{% from "macros.html" import field, page_head %}
+{% block title %}{{ _('My Profile') }}{% endblock %}
 {% block content %}
-<h1>My Profile</h1>
-<form method="post" class="card" novalidate>
+{{ page_head(_('My Profile'), _('Keep your contact details up to date.'), url_for('driver.home')) }}
+<form method="post" class="card form-stack" novalidate>
   {{ csrf_field() }}
-  {{ field('name', 'Full name', form.name, errors) }}
-  {{ field('email', 'E-mail', form.email, errors, 'email') }}
-  {{ field('phone', 'Phone number', form.phone, errors, 'tel') }}
-  <h2>Change password (optional)</h2>
-  {{ field('current', 'Current password', '', errors, 'password') }}
-  {{ field('password', 'New password', '', errors, 'password') }}
-  <button class="btn">Save</button>
+  {{ field('name', _('Full name'), form.name, errors) }}
+  {{ field('email', _('E-mail'), form.email, errors, 'email', direction='ltr') }}
+  {{ field('phone', _('Phone number'), form.phone, errors, 'tel', direction='ltr') }}
+  <h2 class="form-sub">{{ icon('shield', 18) }} {{ _('Change password (optional)') }}</h2>
+  {{ field('current', _('Current password'), '', errors, 'password', direction='ltr') }}
+  {{ field('password', _('New password'), '', errors, 'password', direction='ltr') }}
+  <button class="btn block">{{ icon('check', 18) }} {{ _('Save') }}</button>
 </form>
 {% endblock %}

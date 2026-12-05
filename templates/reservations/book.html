@@ -1,6 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Modify Reservation' if reservation else 'Reserve' }}{% endblock %}
+{% from "macros.html" import page_head %}
+{% block title %}{{ _('Modify Reservation') if reservation else _('Reserve') }}{% endblock %}
 {% block content %}
+{# Link that opens this page again with another charger or time #}
 {% macro link(charger_id, start) -%}
   {%- if reservation -%}
     {{ url_for('reservations.modify', reservation_id=reservation.reservationId, charger=charger_id, start=start, minutes=minutes) }}
@@ -9,58 +11,82 @@
   {%- endif -%}
 {%- endmacro %}
 
-<h1>{{ 'Modify Reservation' if reservation else 'Reserve a Charger' }}</h1>
-<p class="muted">{{ charger.station.name }} · charger {{ charger.shortId }} · {{ charger.connectorType.label }}
-  {{ charger.powerType.label }} · {{ charger.pricePerKWh | money }}/kWh</p>
+{% if reservation %}
+  {{ page_head(_('Modify Reservation'), '', url_for('reservations.detail', reservation_id=reservation.reservationId)) }}
+{% else %}
+  {{ page_head(_('Reserve a Charger'), '', url_for('driver.station', station_id=charger.stationId)) }}
+{% endif %}
 
-{% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+<ol class="steps">
+  <li class="{{ 'done' if summary else 'current' }}">{{ _('Choose a time') }}</li>
+  <li class="{{ 'current' if summary }}">{{ _('Review') }}</li>
+  <li>{{ _('Confirmed') }}</li>
+</ol>
+
+<section class="card charger-top">
+  <span class="plug-icon">{{ icon('plug', 22) }}</span>
+  <div class="grow">
+    <strong>{{ charger.station.name }}</strong>
+    <p class="muted">{{ _('Charger') }} <span class="ltr">{{ charger.shortId }}</span> · {{ charger.connectorType.label }} {{ charger.powerType.label }}</p>
+  </div>
+  <span class="price"><strong>{{ charger.pricePerKWh | money }}</strong> <span class="muted">/ kWh</span></span>
+</section>
+
+{% if error %}<div class="notice error" role="alert" data-scroll-here>{{ icon('alert', 20) }}<span>{{ _(error) }}</span></div>{% endif %}
+
 {% if suggestions or others %}
   <section class="card">
-    <h2>Suggestions</h2>
-    {% for time in suggestions %}
-      <a class="btn outline gap" href="{{ link(charger.chargerId, time.strftime('%Y-%m-%dT%H:%M')) }}">Same charger at {{ time.strftime('%d %b %H:%M') }}</a>
-    {% endfor %}
-    {% for other in others %}
-      <a class="btn outline gap" href="{{ link(other.chargerId, start_text) }}">Charger {{ other.shortId }} ({{ other.connectorType.label }}) at your time</a>
-    {% endfor %}
+    <div class="card-head"><h2>{{ icon('refresh', 18) }} {{ _('Suggestions') }}</h2></div>
+    <div class="btn-row">
+      {% for time in suggestions %}
+        <a class="btn outline" href="{{ link(charger.chargerId, time.strftime('%Y-%m-%dT%H:%M')) }}">{{ icon('clock', 16) }} {{ _('Same charger at {time}', time=time | dt_short) }}</a>
+      {% endfor %}
+      {% for other in others %}
+        <a class="btn outline" href="{{ link(other.chargerId, start_text) }}">{{ icon('plug', 16) }} {{ _('Charger {id} ({connector}) at your time', id=other.shortId, connector=other.connectorType.label) }}</a>
+      {% endfor %}
+    </div>
   </section>
 {% endif %}
 
-<form method="get" class="card">
+<form method="get" class="card form-stack">
   {% if reservation %}<input type="hidden" name="charger" value="{{ charger.chargerId }}">{% endif %}
-  <label>Start date and time
+  <label class="field"><span>{{ icon('calendar', 16) }} {{ _('Start date and time') }}</span>
     <input type="datetime-local" name="start" value="{{ start_text }}" required>
   </label>
-  <label>Estimated duration
-    <select name="minutes">
-      {% for d in durations %}<option value="{{ d }}" {{ 'selected' if d == minutes }}>{{ d }} minutes</option>{% endfor %}
-    </select>
-  </label>
-  <button class="btn {{ 'outline' if summary }}">Check Availability</button>
+  <fieldset class="field">
+    <legend>{{ icon('clock', 16) }} {{ _('Estimated duration') }}</legend>
+    <div class="pills">
+      {% for d in durations %}
+        <label class="pill"><input type="radio" name="minutes" value="{{ d }}" {{ 'checked' if d == minutes }}><span>{{ _('{n} min', n=d) }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <button class="btn {{ 'outline' if summary }} block">{{ icon('search', 18) }} {{ _('Check Availability') }}</button>
 </form>
 
 {% if summary %}
-  <section class="card summary">
-    <h2>Reservation summary</h2>
-    <dl>
-      <dt>Station</dt><dd>{{ charger.station.name }}</dd>
-      <dt>Charger ID</dt><dd>{{ charger.shortId }}</dd>
-      <dt>Start time</dt><dd>{{ summary.start | dt }}</dd>
-      <dt>Duration</dt><dd>{{ summary.minutes }} minutes</dd>
-      <dt>Estimated cost (up to)</dt><dd>{{ summary.cost | money }}</dd>
+  <section class="card" data-scroll-here>
+    <div class="card-head"><h2>{{ icon('check', 18) }} {{ _('Reservation summary') }}</h2><span class="badge available">{{ _('Available') }}</span></div>
+    <dl class="details">
+      <dt>{{ _('Station') }}</dt><dd>{{ charger.station.name }}</dd>
+      <dt>{{ _('Charger ID') }}</dt><dd class="ltr">{{ charger.shortId }}</dd>
+      <dt>{{ _('Start time') }}</dt><dd>{{ summary.start | dt }}</dd>
+      <dt>{{ _('Duration') }}</dt><dd>{{ _('{n} min', n=summary.minutes) }}</dd>
+      <dt class="total">{{ _('Estimated cost (up to)') }}</dt><dd class="total">{{ summary.cost | money }}</dd>
     </dl>
-    <form method="post">
+    <p class="notice warn mt">{{ icon('clock', 18) }}<span>{{ _('Check in within {n} minutes of the start time, or the reservation is canceled automatically.', n=grace_minutes) }}</span></p>
+    <form method="post" class="stack">
       {{ csrf_field() }}
       <input type="hidden" name="charger" value="{{ charger.chargerId }}">
       <input type="hidden" name="start" value="{{ start_text }}">
       <input type="hidden" name="minutes" value="{{ minutes }}">
-      <button class="btn">{{ 'Save Changes' if reservation else 'Confirm Reservation' }}</button>
+      <button class="btn block big">{{ icon('check', 20) }} {{ _('Save Changes') if reservation else _('Confirm Reservation') }}</button>
+      {% if reservation %}
+        <a class="btn outline block" href="{{ url_for('reservations.detail', reservation_id=reservation.reservationId) }}">{{ _('Keep the old time') }}</a>
+      {% else %}
+        <a class="btn outline block" href="{{ url_for('driver.station', station_id=charger.stationId) }}">{{ _('Cancel') }}</a>
+      {% endif %}
     </form>
-    {% if reservation %}
-      <a class="btn outline" href="{{ url_for('reservations.detail', reservation_id=reservation.reservationId) }}">Keep the old time</a>
-    {% else %}
-      <a class="btn outline" href="{{ url_for('driver.station', station_id=charger.stationId) }}">Cancel</a>
-    {% endif %}
   </section>
 {% endif %}
 {% endblock %}

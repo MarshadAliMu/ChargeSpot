@@ -1,48 +1,56 @@
 {% extends "base.html" %}
 {% from "admin/macros.html" import table as data_table %}
-{% block title %}Reports{% endblock %}
+{% from "macros.html" import page_head %}
+{% block title %}{{ _('Reports') }}{% endblock %}
 {% block content %}
-<h1>Reports</h1>
-<form method="get" class="card inline">
-  <label>Report <select name="type">
-    {% for t in types %}<option value="{{ t.name }}" {{ 'selected' if kind == t }}>{{ t.label }}</option>{% endfor %}
-  </select></label>
-  <label>Period <select name="period">
-    {% for key, value in periods.items() %}<option value="{{ key }}" {{ 'selected' if key == period }}>{{ value[0] }}</option>{% endfor %}
-  </select></label>
-  <label>From (custom) <input type="date" name="start" value="{{ start or '' }}"></label>
-  <label>To (custom) <input type="date" name="end" value="{{ end or '' }}"></label>
-  <label>Revenue order <select name="order">
-    <option value="desc">Highest first</option><option value="asc" {{ 'selected' if request.args.order == 'asc' }}>Lowest first</option>
-  </select></label>
-  <label>Connector (analysis) <select name="connector"><option value="">All</option>
-    {% for c in connectors %}<option value="{{ c.name }}" {{ 'selected' if request.args.connector == c.name }}>{{ c.label }}</option>{% endfor %}
-  </select></label>
-  <button class="btn small">Generate</button>
+{{ page_head(_('Reports'), _('Usage, revenue and utilization reports, with PDF and CSV export.')) }}
+
+<form method="get" class="card">
+  <div class="form-grid">
+    <label class="field"><span>{{ _('Report') }}</span>
+      <select name="type">{% for t in types %}<option value="{{ t.name }}" {{ 'selected' if kind == t }}>{{ _(t.label) }}</option>{% endfor %}</select></label>
+    <label class="field"><span>{{ _('Period') }}</span>
+      <select name="period">{% for key, value in periods.items() %}<option value="{{ key }}" {{ 'selected' if key == period }}>{{ _(value[0]) }}</option>{% endfor %}</select></label>
+    <label class="field"><span>{{ _('From (custom)') }}</span><input type="date" name="start" value="{{ start or '' }}"></label>
+    <label class="field"><span>{{ _('To (custom)') }}</span><input type="date" name="end" value="{{ end or '' }}"></label>
+    <label class="field"><span>{{ _('Revenue order') }}</span>
+      <select name="order"><option value="desc">{{ _('Highest first') }}</option>
+        <option value="asc" {{ 'selected' if request.args.get('order') == 'asc' }}>{{ _('Lowest first') }}</option></select></label>
+    <label class="field"><span>{{ _('Connector (analysis)') }}</span>
+      <select name="connector"><option value="">{{ _('All') }}</option>
+        {% for c in connectors %}<option value="{{ c.name }}" {{ 'selected' if request.args.get('connector') == c.name }}>{{ c.label }}</option>{% endfor %}</select></label>
+  </div>
+  <button class="btn mt">{{ icon('file', 18) }} {{ _('Generate') }}</button>
 </form>
-{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+{% if error %}<div class="notice error">{{ icon('alert', 20) }}<span>{{ _(error) }}</span></div>{% endif %}
 
 {% if table %}
-  <section class="card">
-    <div class="row"><h2>{{ table.title }}</h2>
-      <span class="actions">
+  <section class="card" data-scroll-here>
+    <div class="card-head">
+      <h2>{{ icon('chart', 18) }} {{ _(table.title) }}</h2>
+      <span class="btn-row">
         {% for f in ('PDF', 'CSV') %}
-          {% set query = dict(request.args) %}{% set _ = query.update({'export': f}) %}
-          <a class="btn small" href="{{ url_for('admin.reports', **query) }}">Export {{ f }}</a>
+          {% set query = dict(request.args) %}{% set _unused = query.update({'export': f}) %}
+          <a class="btn small outline" href="{{ url_for('admin.reports', **query) }}">{{ icon('download', 15) }} {{ _('Export {format}', format=f) }}</a>
         {% endfor %}
       </span>
     </div>
     {% if table.empty %}
-      <div class="flash error">Zero activity: no sessions were completed in this period.</div>
+      <div class="notice warn">{{ icon('alert', 20) }}<span>{{ _('Zero activity: no sessions were completed in this period.') }}</span></div>
     {% else %}
       {{ data_table(table.headers, table.rows, table.highlight) }}
-      <p><strong>{{ table.note }}</strong></p>
+      <p class="mt"><strong>{{ _(table.note) }}</strong></p>
     {% endif %}
+    <p class="muted mt">{{ _('Exported files are in English.') }}</p>
   </section>
 {% endif %}
 
-<section class="card"><h2>Recently generated</h2>
-  {% for r in history %}<p class="muted">{{ r.type.label }} · {{ r.periodStart }} to {{ r.periodEnd }} · {{ r.admin.name }}{% if r.format %} · {{ r.format.label }}{% endif %}</p>
-  {% else %}<p class="muted">No reports yet.</p>{% endfor %}
+<section class="card">
+  <div class="card-head"><h2>{{ icon('history', 18) }} {{ _('Recently generated') }}</h2></div>
+  <ul class="timeline">
+    {% for r in history %}
+      <li>{{ _(r.type.label) }} · <span class="ltr">{{ r.periodStart }} – {{ r.periodEnd }}</span> <span class="muted">· {{ r.admin.name }}{% if r.format %} · {{ r.format.label }}{% endif %}</span></li>
+    {% else %}<li class="muted">{{ _('No reports yet.') }}</li>{% endfor %}
+  </ul>
 </section>
 {% endblock %}

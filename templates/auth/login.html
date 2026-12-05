@@ -1,18 +1,19 @@
-{% extends "base.html" %}
-{% block title %}Log In{% endblock %}
+{% extends "auth/layout.html" %}
+{% block title %}{{ _('Log In') }}{% endblock %}
 {% block content %}
-<section class="card narrow">
-  <h1>Log In</h1>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>E-mail
-      <input type="email" name="email" value="{{ email }}" required autofocus>
-    </label>
-    <label>Password
-      <input type="password" name="password" required>
-    </label>
-    <button class="btn">Log In</button>
-  </form>
-  <p class="muted">New driver? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
-</section>
+<div>
+  <h2 class="auth-title">{{ _('Welcome back') }}</h2>
+  <p class="muted">{{ _('Log in to reserve chargers and manage your sessions.') }}</p>
+</div>
+<form method="post" class="form-stack mt">
+  {{ csrf_field() }}
+  <label class="field"><span>{{ _('E-mail') }}</span>
+    <input type="email" name="email" value="{{ email }}" required autofocus autocomplete="email" dir="ltr">
+  </label>
+  <label class="field"><span>{{ _('Password') }}</span>
+    <input type="password" name="password" required autocomplete="current-password" dir="ltr">
+  </label>
+  <button class="btn block big">{{ _('Log In') }} {{ icon('chevron', 18, 'flip') }}</button>
+</form>
+<p class="muted center mt">{{ _('New driver?') }} <a href="{{ url_for('auth.register') }}">{{ _('Create an account') }}</a></p>
 {% endblock %}

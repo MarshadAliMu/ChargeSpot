@@ -1,57 +1,64 @@
 {% extends "base.html" %}
-{% from "macros.html" import badge %}
+{% from "macros.html" import badge, page_head %}
 {% block title %}{{ station.name }}{% endblock %}
 {% block content %}
-<div class="row"><h1>{{ station.name }} {{ badge(station.status) }}</h1>
-  <span class="actions">
-    <a class="btn small" href="{{ url_for('admin.station_form', station_id=station.stationId) }}">Edit</a>
-    <form method="post" action="{{ url_for('admin.delete_station', station_id=station.stationId) }}"
-          onsubmit="return confirm('Remove this station?')">
-      {{ csrf_field() }}<button class="btn small danger">Remove</button></form>
-  </span>
-</div>
-<p class="muted">{{ station.streetAddress }} · {{ station.latitude }}, {{ station.longitude }} · number {{ station.stationId }}</p>
+{% call page_head(station.name, station.streetAddress, url_for('admin.stations')) %}
+  {{ badge(station.status) }}
+  <a class="btn small outline" href="{{ url_for('admin.station_form', station_id=station.stationId) }}">{{ icon('edit', 16) }} {{ _('Edit') }}</a>
+  <form method="post" action="{{ url_for('admin.delete_station', station_id=station.stationId) }}" data-confirm="{{ _('Remove this station?') }}">
+    {{ csrf_field() }}<button class="btn small soft-danger">{{ icon('trash', 16) }} {{ _('Remove') }}</button>
+  </form>
+{% endcall %}
+<p class="muted" style="margin-top:-8px; margin-bottom:16px">{{ _('GPS') }} <span class="mono ltr">{{ station.latitude }}, {{ station.longitude }}</span> · {{ _('Station number') }} <span class="code">{{ station.stationId[:8] | upper }}</span></p>
 
-<section class="card scroll"><h2>Chargers</h2><table>
-  <thead><tr><th>Charger</th><th>Connector</th><th>Type</th><th>Price/kWh</th><th>Status</th></tr></thead>
-  <tbody>
-  {% for c in station.chargers %}
-    <tr><td><a href="{{ url_for('admin.charger', charger_id=c.chargerId) }}">{{ c.shortId }}</a></td>
-      <td>{{ c.connectorType.label }}</td><td>{{ c.powerType.label }}</td>
-      <td>{{ c.pricePerKWh | money }}</td><td>{{ badge(c.status) }}</td></tr>
-  {% else %}<tr><td colspan="5" class="muted">No chargers yet. The station stays Inactive.</td></tr>
-  {% endfor %}
-  </tbody>
-</table></section>
+<section class="card">
+  <div class="card-head"><h2>{{ icon('plug', 18) }} {{ _('Chargers') }}</h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>{{ _('Charger') }}</th><th>{{ _('Connector') }}</th><th>{{ _('AC / DC') }}</th><th>{{ _('Price per kWh') }}</th><th>{{ _('Status') }}</th></tr></thead>
+    <tbody>
+    {% for c in station.chargers %}
+      <tr><td><a class="ltr" href="{{ url_for('admin.charger', charger_id=c.chargerId) }}">{{ c.shortId }}</a></td>
+        <td>{{ c.connectorType.label }}</td><td>{{ c.powerType.label }}</td>
+        <td>{{ c.pricePerKWh | money }}</td><td>{{ badge(c.status) }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">{{ _('No chargers yet. The station stays Inactive.') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 
 {% if g.user.hasPermission('manage_chargers') %}
-<form method="post" class="card scroll" action="{{ url_for('admin.add_chargers', station_id=station.stationId) }}" novalidate>
+<form method="post" class="card" action="{{ url_for('admin.add_chargers', station_id=station.stationId) }}" novalidate>
   {{ csrf_field() }}
-  <h2>Add charger ports</h2>
-  <p class="muted">Fill one row for each port. New ports are Out of Service unless you confirm the status check.</p>
-  <table>
-    <thead><tr><th>Connector</th><th>AC / DC</th><th>Price per kWh ({{ currency }})</th><th>Status check: working</th></tr></thead>
+  <div class="card-head"><h2>{{ icon('plus', 18) }} {{ _('Add charger ports') }}</h2></div>
+  <p class="muted">{{ _('Fill one row for each port. New ports are Out of Service unless you confirm the status check.') }}</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>{{ _('Connector') }}</th><th>{{ _('AC / DC') }}</th><th>{{ _('Price per kWh') }} ({{ _('SAR') }})</th><th>{{ _('Status check: working') }}</th></tr></thead>
     <tbody>
     {% for i in range(4) %}
       <tr>
         {% for key, options in [('connector', connectors), ('power', powers)] %}
           <td><select name="{{ i }}-{{ key }}"><option value="">—</option>
             {% for o in options %}<option value="{{ o.name }}" {{ 'selected' if form.get(i ~ '-' ~ key) == o.name }}>{{ o.label }}</option>{% endfor %}
-          </select>{% if errors.get(i ~ '-' ~ key) %}<p class="field-error">{{ errors.get(i ~ '-' ~ key) }}</p>{% endif %}</td>
+          </select>
+          {% if errors.get(i ~ '-' ~ key) %}<small class="field-error">{{ _(errors.get(i ~ '-' ~ key)) }}</small>{% endif %}</td>
         {% endfor %}
-        <td><input name="{{ i }}-price" value="{{ form.get(i ~ '-price', '') }}">
-          {% if errors.get(i ~ '-price') %}<p class="field-error">{{ errors.get(i ~ '-price') }}</p>{% endif %}</td>
-        <td><input type="checkbox" name="{{ i }}-checked" value="1" {{ 'checked' if form.get(i ~ '-checked') }}></td>
+        <td><input name="{{ i }}-price" value="{{ form.get(i ~ '-price', '') }}" dir="ltr" inputmode="decimal">
+          {% if errors.get(i ~ '-price') %}<small class="field-error">{{ _(errors.get(i ~ '-price')) }}</small>{% endif %}</td>
+        <td><label class="check"><input type="checkbox" name="{{ i }}-checked" value="1" {{ 'checked' if form.get(i ~ '-checked') }}> {{ _('Working') }}</label></td>
       </tr>
     {% endfor %}
     </tbody>
-  </table>
-  <button class="btn small">Save Ports</button>
+  </table></div>
+  <button class="btn mt">{{ icon('check', 18) }} {{ _('Save Ports') }}</button>
 </form>
 {% endif %}
 
-<section class="card"><h2>Change history</h2>
-  {% for h in history %}<p class="muted">{{ h.timestamp | dt }} · {{ h.actor.name }} · {{ h.action }}</p>
-  {% else %}<p class="muted">No changes recorded.</p>{% endfor %}
+<section class="card">
+  <div class="card-head"><h2>{{ icon('history', 18) }} {{ _('Change history') }}</h2></div>
+  <ul class="timeline">
+    {% for h in history %}<li><span class="code">{{ h.action }}</span> <span class="muted">· {{ h.actor.name }} · {{ h.timestamp | dt }}</span></li>
+    {% else %}<li class="muted">{{ _('No changes recorded.') }}</li>{% endfor %}
+  </ul>
 </section>
 {% endblock %}

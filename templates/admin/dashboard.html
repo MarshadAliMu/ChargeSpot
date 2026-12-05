@@ -1,31 +1,57 @@
 {% extends "base.html" %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}{{ _('Dashboard') }}{% endblock %}
 {% block content %}
-<h1>Dashboard</h1>
-<div class="stats">
-  {% for key, text in [('active', 'Active stations'), ('sessions', 'Sessions completed today'),
-                       ('revenue', "Today's revenue (" ~ currency ~ ")"), ('out', 'Out of service / unknown')] %}
-    <a class="card stat link" href="{{ url_for('admin.detail', kind=key) }}">
-      <span class="number" id="stat-{{ key }}">{{ data[key] }}</span><span class="muted">{{ text }}</span></a>
+<header class="page-head">
+  <div>
+    <h1>{{ _('Welcome, {name}', name=g.user.name) }}</h1>
+    <p>{{ _('Platform health at a glance.') }}</p>
+  </div>
+  <span class="live">{{ _('Live') }}</span>
+</header>
+
+{# The four figures are refreshed by static/app.js without reloading the page #}
+<div class="grid stagger" style="--min: 200px" data-live-stats="{{ url_for('admin.stats') }}" data-interval="{{ settings.refresh_seconds }}">
+  {% for key, text, icon_name in [('active', 'Active stations', 'pin'), ('sessions', 'Sessions completed today', 'bolt'),
+                                  ('revenue', "Today's revenue", 'card'), ('out', 'Out of service / unknown', 'alert')] %}
+    <a class="card link-card stat {{ 'stat-alert' if key == 'out' and data.out }}" href="{{ url_for('admin.detail', kind=key) }}">
+      <span class="stat-icon">{{ icon(icon_name, 22) }}</span>
+      <span class="number" data-stat="{{ key }}" data-count>{{ data[key] }}</span>
+      <span class="muted">{{ _(text) }}{% if key == 'revenue' %} ({{ _('SAR') }}){% endif %}</span>
+    </a>
   {% endfor %}
 </div>
-<form method="post" action="{{ url_for('admin.refresh_interval') }}" class="card inline">
-  {{ csrf_field() }}
-  <label>Update every (seconds) <input type="number" name="seconds" min="5" max="3600" value="{{ settings.refresh_seconds }}"></label>
-  <button class="btn small">Save</button>
-  <span class="muted" id="updated">Figures update without reloading the page.</span>
-</form>
+
 <section class="card">
-  <h2>Your role: {{ g.user.role.name }}</h2>
-  <p class="muted">Permissions: {{ g.user.role.permissions | join(', ') }}</p>
+  <div class="card-head">
+    <h2>{{ icon('plug', 18) }} {{ _('Chargers right now') }}</h2>
+    {% if g.user.hasPermission('manage_chargers') %}<a href="{{ url_for('admin.iot') }}">{{ _('IoT Simulator') }}</a>{% endif %}
+  </div>
+  <div class="stackbar">
+    {% for status, count in status_counts if count %}
+      <span class="seg {{ status.name | lower }}" style="flex: {{ count }}" title="{{ _(status.label) }}: {{ count }}"></span>
+    {% endfor %}
+  </div>
+  <div class="legend">
+    {% for status, count in status_counts %}<span><i class="seg {{ status.name | lower }}"></i>{{ _(status.label) }} <strong>{{ count }}</strong></span>{% endfor %}
+  </div>
 </section>
-<script>
-  setInterval(async () => {
-    const response = await fetch("{{ url_for('admin.stats') }}", {redirect: "manual"});
-    if (!response.ok) { location.reload(); return; }   // the session expired
-    const data = await response.json();
-    for (const key in data) document.getElementById("stat-" + key).textContent = data[key];
-    document.getElementById("updated").textContent = "Last update: " + new Date().toLocaleTimeString();
-  }, {{ settings.refresh_seconds }} * 1000);
-</script>
+
+<div class="grid" style="--min: 300px">
+  <form method="post" action="{{ url_for('admin.refresh_interval') }}" class="card form-stack">
+    {{ csrf_field() }}
+    <h2>{{ icon('refresh', 18) }} {{ _('Auto refresh') }}</h2>
+    <div class="inline">
+      <label class="field"><span>{{ _('Update every (seconds)') }}</span>
+        <input type="number" name="seconds" min="5" max="3600" value="{{ settings.refresh_seconds }}" dir="ltr"></label>
+      <button class="btn">{{ _('Save') }}</button>
+    </div>
+    <p class="muted" data-updated-text data-label="{{ _('Last update:') }}">{{ _('Figures update without reloading the page.') }}</p>
+  </form>
+  <section class="card">
+    <h2>{{ icon('shield', 18) }} {{ _('Your role: {role}', role=_(g.user.role.name)) }}</h2>
+    <div class="chips mt">
+      {% for p in g.user.role.permissions %}<span class="chip">{{ icon('check', 13) }} {{ _(permission_names.get(p, p)) }}</span>{% endfor %}
+    </div>
+  </section>
+</div>
 {% endblock %}

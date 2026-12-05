@@ -1,25 +1,38 @@
 {% extends "base.html" %}
-{% from "macros.html" import reservation_card, badge %}
-{% block title %}History{% endblock %}
+{% from "macros.html" import reservation_card, badge, page_head %}
+{% block title %}{{ _('History') }}{% endblock %}
 {% block content %}
-<h1>History</h1>
-<h2>Charging sessions and payments</h2>
+{{ page_head(_('History'), _('Your charging sessions, payments and receipts.')) }}
+
+<h2 class="section-title">{{ icon('bolt', 18) }} {{ _('Charging sessions and payments') }}</h2>
 {% for s in sessions %}
-  <a class="card link" href="{{ url_for('reservations.detail', reservation_id=s.reservationId) }}">
-    <div class="row"><strong>{{ s.reservation.charger.station.name }}</strong>
-      {% if s.payment %}{{ badge(s.payment.status) }}{% else %}<span class="badge pending">Not paid</span>{% endif %}</div>
-    <span class="muted">{{ s.checkInTime | dt }} · {{ s.energyDeliveredKWh }} kWh · {{ s.totalCost | money }}</span>
+  <a class="card link-card res-card" href="{{ url_for('reservations.detail', reservation_id=s.reservationId) }}">
+    <span class="date-tile"><strong>{{ s.checkInTime.day }}</strong><span>{{ s.checkInTime | month }}</span></span>
+    <span class="grow">
+      <span class="row"><strong>{{ s.reservation.charger.station.name }}</strong>
+        {% if s.payment %}{{ badge(s.payment.status) }}{% else %}<span class="badge pending">{{ _('Not paid') }}</span>{% endif %}</span>
+      <span class="muted">{{ s.energyDeliveredKWh | kwh }} · {{ s.totalCost | money }}</span>
+    </span>
+    {{ icon('chevron', 18, 'flip chev') }}
   </a>
-{% else %}<p class="muted">No charging sessions yet.</p>{% endfor %}
+{% else %}
+  <p class="muted">{{ _('No charging sessions yet.') }}</p>
+{% endfor %}
 
-<h2>Past reservations</h2>
-{% for item in past %}{{ reservation_card(item) }}{% else %}<p class="muted">Nothing yet.</p>{% endfor %}
+<h2 class="section-title">{{ icon('calendar', 18) }} {{ _('Past reservations') }}</h2>
+{% for item in past %}{{ reservation_card(item) }}{% else %}<p class="muted">{{ _('Nothing yet.') }}</p>{% endfor %}
 
-<h2>Digital confirmations</h2>
+<h2 class="section-title">{{ icon('file', 18) }} {{ _('Digital confirmations') }}</h2>
 {% for c in confirmations %}
-  <a class="card link" href="{{ url_for('driver.confirmation', confirmation_id=c.confirmationId) }}">
-    <div class="row"><strong>{{ c.type.label }} confirmation</strong><span class="muted">{{ c.deliveryChannel }}</span></div>
-    <span class="muted">{{ c.generatedAt | dt }} · {{ c.reservation.charger.station.name }}</span>
+  <a class="card link-card conf-row" href="{{ url_for('driver.confirmation', confirmation_id=c.confirmationId) }}">
+    <span class="conf-icon {{ c.type.name | lower }}">{{ icon({'BOOKING': 'calendar', 'PAYMENT': 'card'}.get(c.type.name, 'x'), 18) }}</span>
+    <span class="grow">
+      <strong>{{ _('{type} confirmation', type=_(c.type.label)) }}</strong>
+      <span class="muted">{{ c.generatedAt | dt }} · {{ c.reservation.charger.station.name }}</span>
+    </span>
+    <span class="chip">{{ _(c.deliveryChannel) }}</span>
   </a>
-{% else %}<p class="muted">No confirmations yet.</p>{% endfor %}
+{% else %}
+  <p class="muted">{{ _('No confirmations yet.') }}</p>
+{% endfor %}
 {% endblock %}

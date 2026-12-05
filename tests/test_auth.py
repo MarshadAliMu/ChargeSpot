@@ -50,6 +50,18 @@ class LoginTests(BaseTest):
                                                 "/admin/accounts"))
         self.assertIn("Access Denied", self.get(self.driver(), "/admin/"))
 
+    def test_53_arabic_interface(self):
+        """TC-53 | All | The interface switches to Arabic, right to left, and back."""
+        client = self.app.test_client()
+        response = client.get("/language/ar?next=/login")
+        self.assertTrue(response.location.endswith("/login"))
+        page = self.get(client, "/login")
+        self.assertIn('dir="rtl"', page)
+        self.assertIn("تسجيل الدخول", page)
+        for trick in ("//example.com", "/%09/example.com", "/%5Cexample.com"):  # never leave the site
+            self.assertEqual(client.get("/language/en?next=" + trick).location, "/")
+        self.assertIn('dir="ltr"', self.get(client, "/login"))
+
     def test_07_csrf(self):
         """TC-07 | UC-01 | A form without the security token is refused."""
         self.assertEqual(self.app.test_client().post("/login", data={}).status_code, 400)

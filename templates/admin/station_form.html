@@ -1,25 +1,33 @@
 {% extends "base.html" %}
-{% from "macros.html" import field %}
-{% block title %}Station{% endblock %}
+{% from "macros.html" import field, page_head, error_text %}
+{% block title %}{{ _('Station') }}{% endblock %}
 {% block content %}
-<h1>{{ 'Edit Station' if station else 'Add New Station' }}</h1>
-<form method="post" class="card form" novalidate>
+{% if station %}
+  {{ page_head(_('Edit Station'), '', url_for('admin.station', station_id=station.stationId)) }}
+{% else %}
+  {{ page_head(_('Add New Station'), _('New stations stay Inactive until they have a charger.'), url_for('admin.stations')) }}
+{% endif %}
+<form method="post" class="card form-stack" style="max-width: 620px" novalidate>
   {{ csrf_field() }}
-  {% if station %}<p class="muted">Station number: {{ station.stationId }} (cannot be changed)</p>{% endif %}
-  {{ field('name', 'Station name', form.name, errors) }}
-  {{ field('address', 'Street address', form.address, errors) }}
-  {{ field('latitude', 'GPS latitude', form.latitude, errors, hint='24.7136') }}
-  {{ field('longitude', 'GPS longitude', form.longitude, errors, hint='46.6753') }}
+  {% if station %}<p class="muted">{{ _('Station number (cannot be changed):') }} <span class="code">{{ station.stationId }}</span></p>{% endif %}
+  {{ field('name', _('Station name'), form.name, errors) }}
+  {{ field('address', _('Street address'), form.address, errors) }}
+  <div class="form-grid">
+    {{ field('latitude', _('GPS latitude'), form.latitude, errors, hint='24.7136', direction='ltr', mode='decimal') }}
+    {{ field('longitude', _('GPS longitude'), form.longitude, errors, hint='46.6753', direction='ltr', mode='decimal') }}
+  </div>
   {% if station %}
-    <label>Status
+    <label class="field {{ 'has-error' if errors.status }}"><span>{{ _('Status') }}</span>
       <select name="status">
-        <option value="ACTIVE" {{ 'selected' if form.status == 'ACTIVE' }}>Active</option>
-        <option value="INACTIVE" {{ 'selected' if form.status == 'INACTIVE' }}>Inactive</option>
+        <option value="ACTIVE" {{ 'selected' if form.status == 'ACTIVE' }}>{{ _('Active') }}</option>
+        <option value="INACTIVE" {{ 'selected' if form.status == 'INACTIVE' }}>{{ _('Inactive') }}</option>
       </select>
+      {{ error_text(errors, 'status') }}
     </label>
-    {% if errors.status %}<p class="field-error">{{ errors.status }}</p>{% endif %}
   {% endif %}
-  <button class="btn">Submit</button>
-  <p><a href="{{ url_for('admin.stations') }}">Cancel</a></p>
+  <div class="btn-row">
+    <button class="btn">{{ icon('check', 18) }} {{ _('Submit') }}</button>
+    <a class="btn outline" href="{{ url_for('admin.stations') }}">{{ _('Cancel') }}</a>
+  </div>
 </form>
 {% endblock %}

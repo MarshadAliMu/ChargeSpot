@@ -1,7 +1,7 @@
 """Admin web dashboard: stations and chargers (UC-14, UC-15, UC-16), IoT simulator (UC-17),
 monitoring (UC-18), reports (UC-19, UC-20), accounts and roles (UC-21), backups (UC-22)."""
+import math
 from datetime import date, datetime, timedelta
-from decimal import Decimal, InvalidOperation
 
 from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect,
                    render_template, request, url_for)
@@ -17,19 +17,27 @@ from models import (db, AuditLog, BackupRecord, BackupType, Charger, ChargerIssu
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
-# menu: endpoint name -> (title, required permission)
+# Side menu: page -> (title, required permission, icon, other pages that belong to it)
 SECTIONS = {
-    "dashboard": ("Dashboard", "view_dashboard"),
-    "stations": ("Stations and Chargers", "manage_stations"),
-    "issues": ("Out of Service", "manage_chargers"),
-    "reservations": ("Reservations", "manage_chargers"),
-    "iot": ("IoT Simulator", "manage_chargers"),
-    "monitoring": ("Usage Monitoring", "view_dashboard"),
-    "trends": ("Reservation Trends", "view_dashboard"),
-    "reports": ("Reports", "view_reports"),
-    "accounts": ("Accounts and Roles", "manage_accounts"),
-    "audit": ("Audit Log", "manage_accounts"),
-    "backups": ("Backups", "manage_backups"),
+    "dashboard": ("Dashboard", "view_dashboard", "grid", ("admin.detail",)),
+    "stations": ("Stations and Chargers", "manage_stations", "plug",
+                 ("admin.station", "admin.station_form", "admin.charger")),
+    "issues": ("Out of Service", "manage_chargers", "alert", ()),
+    "reservations": ("Reservations", "manage_chargers", "calendar", ()),
+    "iot": ("IoT Simulator", "manage_chargers", "radio", ()),
+    "monitoring": ("Usage Monitoring", "view_dashboard", "activity", ()),
+    "trends": ("Reservation Trends", "view_dashboard", "chart", ()),
+    "reports": ("Reports", "view_reports", "file", ()),
+    "accounts": ("Accounts and Roles", "manage_accounts", "users",
+                 ("admin.account", "admin.new_admin")),
+    "audit": ("Audit Log", "manage_accounts", "shield", ()),
+    "backups": ("Backups", "manage_backups", "database", ()),
+}
+PERMISSION_NAMES = {
+    "view_dashboard": "View dashboard", "manage_stations": "Manage stations",
+    "manage_chargers": "Manage chargers", "manage_accounts": "Manage accounts",
+    "manage_roles": "Manage roles", "view_reports": "View reports",
+    "manage_backups": "Manage backups",
 }
 SUSPEND_REASONS = ["Unpaid sessions", "Repeated no-shows", "Misuse of the platform",
                    "Requested by the driver"]
@@ -39,7 +47,7 @@ PERIODS = {"daily": ("Daily (today)", 1), "weekly": ("Weekly (last 7 days)", 7),
 
 @bp.app_context_processor
 def inject_sections():
-    return {"admin_sections": SECTIONS}
+    return {"admin_sections": SECTIONS, "permission_names": PERMISSION_NAMES}
 
 
 def get_or_404(model, key):
@@ -57,12 +65,15 @@ def download(content, mimetype, filename):
 # ---------- Validation (UC-16 / A15) ----------
 def number(text, errors, field, name, low, high):
     """A specific message for every rejected value."""
+    if not text.strip():
+        errors[field] = f"{name} is required."
+        return None
     try:
-        value = Decimal(text.strip())
-        if not value.is_finite():
-            raise InvalidOperation
-    except InvalidOperation:
-        errors[field] = f"{name} must be a number." if text.strip() else f"{name} is required."
+        value = float(text)
+    except ValueError:
+        value = math.nan  # "not a number"
+    if not math.isfinite(value):
+        errors[field] = f"{name} must be a number."
         return None
     if not low <= value <= high:
         errors[field] = f"{name} must be between {low} and {high}."
@@ -79,9 +90,11 @@ def validate_station(form, station_id=None):
     lat = number(form["latitude"], errors, "latitude", "Latitude", -90, 90)
     lng = number(form["longitude"], errors, "longitude", "Longitude", -180, 180)
     if lat is not None and lng is not None:
-        if ChargingStation.findDuplicate(float(lat), float(lng), station_id):
+        if ChargingStation.findDuplicate(lat, lng, station_id):
             errors["latitude"] = "A station already exists at this location."
-    return errors, (None if errors else (form["name"], form["address"], float(lat), float(lng)))
+    if errors:
+        return errors, None
+    return errors, (form["name"], form["address"], lat, lng)
 
 
 def validate_charger(connector, power, price, errors, prefix=""):
@@ -89,7 +102,7 @@ def validate_charger(connector, power, price, errors, prefix=""):
         errors[prefix + "connector"] = "Select a connector type."
     if power not in PowerType.__members__:
         errors[prefix + "power"] = "Select AC or DC."
-    value = number(price, errors, prefix + "price", "Price per kWh", Decimal("0.01"), 1000)
+    value = number(price, errors, prefix + "price", "Price per kWh", 0.01, 1000)
     if value is not None and value != round(value, 2):
         errors[prefix + "price"] = "Price per kWh can have at most 2 decimal places."
     if any(key.startswith(prefix) for key in errors):
@@ -98,22 +111,32 @@ def validate_charger(connector, power, price, errors, prefix=""):
 
 
 # ---------- UC-18 dashboard ----------
+def broken_chargers():
+    """Chargers that are Out of Service or Unknown."""
+    broken = [ChargerStatus.OUT_OF_SERVICE, ChargerStatus.UNKNOWN]
+    return Charger.query.filter(Charger.status.in_(broken))
+
+
 def summary():
     today = date.today()
     sessions = analytics.completed_sessions(today, today)
     return {
         "active": ChargingStation.query.filter_by(status=StationStatus.ACTIVE).count(),
         "sessions": len(sessions),
-        "revenue": f"{sum((s.payment.totalAmount for s in sessions if analytics.paid(s)), Decimal(0)):.2f}",
-        "out": Charger.query.filter(Charger.status.in_(
-            [ChargerStatus.OUT_OF_SERVICE, ChargerStatus.UNKNOWN])).count(),
+        "revenue": f"{analytics.total_revenue(sessions):.2f}",
+        "out": broken_chargers().count(),
     }
 
 
 @bp.route("/")
 @admin_required("view_dashboard")
 def dashboard():
-    return render_template("admin/dashboard.html", data=summary(), settings=settings.load())
+    # How many chargers are in each status (for the coloured bar)
+    status_counts = []
+    for status in ChargerStatus:
+        status_counts.append((status, Charger.query.filter_by(status=status).count()))
+    return render_template("admin/dashboard.html", data=summary(), settings=settings.load(),
+                           status_counts=status_counts)
 
 
 @bp.route("/stats.json")
@@ -151,8 +174,8 @@ def detail(kind):
                 for s in analytics.completed_sessions(date.today(), date.today())]
     elif kind == "out":
         title, headers = "Out of service and unknown chargers", ["Station", "Charger", "Status"]
-        rows = [[c.station.name, analytics.label(c), c.status.label] for c in Charger.query.filter(
-            Charger.status.in_([ChargerStatus.OUT_OF_SERVICE, ChargerStatus.UNKNOWN]))]
+        rows = [[c.station.name, analytics.label(c), c.status.label]
+                for c in broken_chargers()]
     else:
         abort(404)
     return render_template("admin/detail.html", title=title, headers=headers, rows=rows)
@@ -197,12 +220,17 @@ def trends():
     days = days if days in (30, 60, 90) else 30
     data = analytics.trends(days)
     if request.args.get("download"):
-        headers = ["Date"] + [name for _, name, _ in analytics.TREND_SERIES]
-        rows = [[d["date"]] + [d[key] for key, _, _ in analytics.TREND_SERIES] for d in data]
+        headers, rows = analytics.trend_table(data)
         return download(analytics.to_csv(headers, rows), "text/csv", f"trends-{days}-days.csv")
-    totals = [sum(d[key] for key, _, _ in analytics.TREND_SERIES) for d in data]
-    return render_template("admin/trends.html", data=data, days=days,
-                           series=analytics.TREND_SERIES, top=max(totals + [1]))
+
+    # The height of the tallest bar in the chart
+    top = 1
+    for day in data:
+        total = day["kept"] + day["driver"] + day["noshow"] + day["admin"]
+        top = max(top, total)
+    headers, rows = analytics.trend_table(list(reversed(data)))  # newest first
+    return render_template("admin/trends.html", data=data, days=days, top=top,
+                           series=analytics.TREND_SERIES, headers=headers, rows=rows)
 
 
 # ---------- UC-14 stations ----------
@@ -347,8 +375,7 @@ def charger_service(charger_id):
 @bp.route("/issues")
 @admin_required("manage_chargers")
 def issues():
-    queue = Charger.query.filter(Charger.status.in_(
-        [ChargerStatus.OUT_OF_SERVICE, ChargerStatus.UNKNOWN])).all()
+    queue = broken_chargers().all()
     all_issues = ChargerIssue.query.order_by(ChargerIssue.detectedAt.desc()).limit(100).all()
     return render_template("admin/issues.html", queue=queue,
                            open_issues=[i for i in all_issues if i.status == IssueStatus.OPEN],
@@ -390,43 +417,61 @@ def cancel_reservation(reservation_id):
 
 
 # ---------- UC-17 IoT simulator ----------
+def change_sensor_timeout():
+    minutes = request.form.get("minutes", type=int)
+    if minutes is None or not 1 <= minutes <= 100000:
+        flash("The timeout must be a whole number of minutes (1 or more).", "error")
+        return
+    settings.save(sensor_timeout_minutes=minutes)
+    flash("Sensor timeout saved.", "success")
+
+
+def send_heartbeat():
+    """Every working sensor reports that its charger is available."""
+    working = [ChargerStatus.AVAILABLE, ChargerStatus.RESERVED, ChargerStatus.UNKNOWN]
+    for item in Charger.query.filter(Charger.status.in_(working)):
+        item.updateStatus(ChargerStatus.AVAILABLE)
+    flash("All working sensors sent a signal.", "success")
+
+
+def make_sensor_silent(item):
+    """Pretend the last signal is older than the timeout."""
+    limit = settings.load()["sensor_timeout_minutes"]
+    item.lastSensorUpdate = datetime.now() - timedelta(minutes=limit + 1)
+    db.session.commit()
+    scheduler.run_jobs()
+    flash(f"Charger {item.shortId} has been silent longer than the timeout.", "success")
+
+
+def send_signal(item, status_name):
+    try:
+        item.updateStatus(ChargerStatus[status_name])
+        flash(f"Signal received. Charger {item.shortId} is now {item.status.label}.", "success")
+    except DomainError as problem:
+        db.session.rollback()
+        flash(str(problem), "error")
+
+
 @bp.route("/iot", methods=["GET", "POST"])
 @admin_required("manage_chargers")
 def iot():
-    if request.method == "POST":
+    if request.method == "POST":  # one of the buttons was pressed
         action = request.form.get("action", "")
         if action == "timeout":
-            minutes = request.form.get("minutes", type=int)
-            if minutes is None or not 1 <= minutes <= 100000:
-                flash("The timeout must be a whole number of minutes (1 or more).", "error")
-            else:
-                settings.save(sensor_timeout_minutes=minutes)
-                flash("Sensor timeout saved.", "success")
+            change_sensor_timeout()
         elif action == "heartbeat":
-            for item in Charger.query.filter(Charger.status.in_(
-                    [ChargerStatus.AVAILABLE, ChargerStatus.RESERVED, ChargerStatus.UNKNOWN])):
-                item.updateStatus(ChargerStatus.AVAILABLE)
-            flash("All working sensors sent a signal.", "success")
-        else:
+            send_heartbeat()
+        else:  # a button of one charger
             item = get_or_404(Charger, request.form.get("charger", ""))
             if action == "silent":
-                limit = settings.load()["sensor_timeout_minutes"]
-                item.lastSensorUpdate = datetime.now() - timedelta(minutes=limit + 1)
-                db.session.commit()
-                scheduler.run_jobs()
-                flash(f"Charger {item.shortId} has been silent longer than the timeout.", "success")
+                make_sensor_silent(item)
             elif action in ChargerStatus.__members__:
-                try:
-                    item.updateStatus(ChargerStatus[action])
-                    flash(f"Signal received. Charger {item.shortId} is now {item.status.label}.",
-                          "success")
-                except DomainError as problem:
-                    db.session.rollback()
-                    flash(str(problem), "error")
+                send_signal(item, action)
         return redirect(url_for("admin.iot"))
-    chargers = sorted(Charger.query.all(), key=lambda c: (c.station.name, c.chargerId))
-    return render_template("admin/iot.html", chargers=chargers, settings=settings.load())
 
+    chargers = Charger.query.all()
+    chargers.sort(key=lambda c: (c.station.name, c.chargerId))
+    return render_template("admin/iot.html", chargers=chargers, settings=settings.load())
 
 # ---------- UC-19, UC-20 reports ----------
 @bp.route("/reports")
