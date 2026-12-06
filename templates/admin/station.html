@@ -4,6 +4,7 @@
 {% block content %}
 {% call page_head(station.name, station.streetAddress, url_for('admin.stations')) %}
   {{ badge(station.status) }}
+  {% if station.chargers %}<a class="btn small outline" href="{{ url_for('admin.station_qr', station_id=station.stationId) }}">{{ icon('qr', 16) }} {{ _('QR codes') }}</a>{% endif %}
   <a class="btn small outline" href="{{ url_for('admin.station_form', station_id=station.stationId) }}">{{ icon('edit', 16) }} {{ _('Edit') }}</a>
   <form method="post" action="{{ url_for('admin.delete_station', station_id=station.stationId) }}" data-confirm="{{ _('Remove this station?') }}">
     {{ csrf_field() }}<button class="btn small soft-danger">{{ icon('trash', 16) }} {{ _('Remove') }}</button>

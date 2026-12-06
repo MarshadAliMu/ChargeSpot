@@ -13,6 +13,18 @@
   {% if errors[name] %}<small class="field-error">{{ icon('alert', 15) }}{{ _(errors[name]) }}</small>{% endif %}
 {% endmacro %}
 
+{# Phone reminders (static/app.js part 15). Hidden until the browser says it can show notifications. #}
+{% macro reminders_box() %}
+  <div class="notify-box" data-notify-box hidden>
+    <span class="notify-icon">{{ icon('bell', 20) }}</span>
+    <p class="grow">{{ _('Get a notification on this device 15 minutes before your reservation, and before check-in closes.') }}</p>
+    <button type="button" class="btn small" data-notify
+            data-title="{{ _('Reminders are on') }}" data-body="{{ _('You will be reminded before your reservations while ChargeSpot is open.') }}">
+      {{ icon('bell', 16) }} {{ _('Turn on reminders') }}</button>
+  </div>
+  <p class="notify-on muted" data-notify-on hidden>{{ icon('bell', 15) }} {{ _('Reminders are on for this device.') }}</p>
+{% endmacro %}
+
 {% macro badge(status) %}<span class="badge {{ status.name | lower }}">{{ _(status.label) }}</span>{% endmacro %}
 
 {% macro page_head(title, subtitle='', back='') %}

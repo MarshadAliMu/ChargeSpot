@@ -531,8 +531,8 @@ AR = {
     "Select a connector type.": "اختر نوع الموصّل.",
     "Select the card type.": "اختر نوع البطاقة.",
     "Enter a card number of exactly 16 digits.": "أدخل رقم بطاقة من 16 رقماً بالضبط.",
-    "You cannot delete your only payment method while you have an active reservation.":
-        "لا يمكنك حذف طريقة الدفع الوحيدة وعندك حجز نشط.",
+    "You cannot delete your only payment method. Add another card first, or edit this one.":
+        "لا يمكنك حذف طريقة الدفع الوحيدة. أضف بطاقة أخرى أولاً، أو عدّل هذه البطاقة.",
     "Enter a valid date and time.": "أدخل تاريخاً ووقتاً صحيحين.",
     "Choose a valid duration from the list.": "اختر مدة صحيحة من القائمة.",
     "The start time is in the past. Please enter a future time.": "وقت البداية في الماضي. أدخل وقتاً في المستقبل.",
@@ -621,6 +621,88 @@ AR = {
     "You are offline": "لا يوجد اتصال بالإنترنت",
     "Check your internet connection, then try again.": "تحقّق من اتصالك بالإنترنت ثم حاول مرة أخرى.",
     "Try again": "حاول مرة أخرى",
+
+    # ---------- QR check-in ----------
+    "QR codes": "رموز QR",
+    "QR Codes for Check-in": "رموز QR لتسجيل الوصول",
+    "Print": "طباعة",
+    "Print these codes and stick each one on its charger. The driver scans the code with the phone camera to open the reservation and start charging.": "اطبع هذه الرموز والصق كل رمز على شاحنه. يمسح السائق الرمز بكاميرا الجوال فيفتح حجزه ويبدأ الشحن.",
+    "These links work only on this computer. To scan them with a phone, start the app for the Wi-Fi network as shown in README.md and open this page again.": "هذه الروابط تعمل على هذا الجهاز فقط. لمسحها بالجوال شغّل التطبيق على شبكة الواي فاي كما في README.md ثم افتح هذه الصفحة مرة أخرى.",
+    "The QR code needs an internet connection.": "رمز QR يحتاج اتصالاً بالإنترنت.",
+    "Scan to check in": "امسح لتسجيل الوصول",
+    "At the charger? Scan the QR code on it to open this page.": "أنت عند الشاحن؟ امسح رمز QR الملصق عليه لتفتح هذه الصفحة.",
+    "You have no reservation for this charger. You can reserve it now.": "ليس لديك حجز على هذا الشاحن. يمكنك حجزه الآن.",
+
+    # ---------- Busy hours (trends page) ----------
+    "Busy hours": "أوقات الذروة",
+    "Reservations by day of the week and starting hour, in the same period. Darker means busier.": "عدد الحجوزات حسب يوم الأسبوع وساعة البداية في نفس الفترة. اللون الأغمق يعني ازدحاماً أكثر.",
+    "Busiest time: {day}, {start} to {end} ({n} reservations)": "أكثر وقت ازدحاماً: {day} من {start} إلى {end} ({n} حجوزات)",
+    "{day} at {hour}: {n} reservations": "{day} الساعة {hour}: {n} حجوزات",
+    "Less": "أقل",
+    "More": "أكثر",
+    "No reservations in this period yet.": "لا توجد حجوزات في هذه الفترة بعد.",
+    "Sunday": "الأحد",
+    "Monday": "الاثنين",
+    "Tuesday": "الثلاثاء",
+    "Wednesday": "الأربعاء",
+    "Thursday": "الخميس",
+    "Friday": "الجمعة",
+    "Saturday": "السبت",
+
+    # Booking: best times and the charge calculator
+    "Best times to charge": "أفضل أوقات الشحن",
+    "Free times when this station is usually least busy (from the last 8 weeks).":
+        "أوقات متاحة تكون فيها هذه المحطة عادةً أقل زحمة (حسب آخر 8 أسابيع).",
+    "Usually quiet": "هادئ عادةً",
+    "Less busy": "زحمة أقل",
+    "Charge calculator": "حاسبة الشحن",
+    "Battery {size} kWh": "البطارية {size} kWh",
+    "Battery now": "البطارية الآن",
+    "Charge up to": "اشحن حتى",
+    "You need about {energy} kWh: about {time} of charging. Estimated cost: {cost}.":
+        "تحتاج حوالي {energy} kWh: حوالي {time} من الشحن. التكلفة التقديرية: {cost}.",
+    "{h} h {m} min": "{h} ساعة و{m} دقيقة",
+    "Your battery is already at this level.": "بطاريتك أصلاً عند هذه النسبة أو أعلى.",
+    "This is longer than the longest booking, so the longest time is chosen.":
+        "هذا أطول من أطول مدة حجز، لذلك تم اختيار أطول مدة.",
+    "Use {n} min": "استخدم {n} دقيقة",
+
+    # Phone reminders
+    "Get a notification on this device 15 minutes before your reservation, and before check-in closes.":
+        "احصل على تنبيه على هذا الجهاز قبل حجزك بـ15 دقيقة، وقبل انتهاء وقت تسجيل الوصول.",
+    "Turn on reminders": "تفعيل التنبيهات",
+    "Reminders are on": "التنبيهات مفعّلة",
+    "Reminders are on for this device.": "التنبيهات مفعّلة على هذا الجهاز.",
+    "You will be reminded before your reservations while ChargeSpot is open.":
+        "سننبّهك قبل حجوزاتك ما دام ChargeSpot مفتوحاً.",
+    "Your charging time is near": "اقترب موعد الشحن",
+    "{station}: your reservation starts at {time}.": "{station}: يبدأ حجزك الساعة {time}.",
+    "Check-in is open": "تسجيل الوصول متاح الآن",
+    "{station}: check in before {time}, or the reservation is canceled.":
+        "{station}: سجّل وصولك قبل {time}، وإلا سيُلغى الحجز.",
+    "Only 5 minutes left to check in": "باقي 5 دقائق فقط لتسجيل الوصول",
+    "{station}: check in now, or the reservation is canceled at {time}.":
+        "{station}: سجّل وصولك الآن، وإلا سيُلغى الحجز الساعة {time}.",
+    "Charging has ended": "انتهى الشحن",
+    "{station}: please pay for your session.": "{station}: يرجى دفع تكلفة الجلسة.",
+
+    # Admin live screen
+    "Live screen": "الشاشة المباشرة",
+    "Full screen": "ملء الشاشة",
+    "Updates every 5 seconds.": "تتحدث كل 5 ثوانٍ.",
+    "Available now": "متاح الآن",
+    "Charging now": "يشحن الآن",
+    "Next: {time}": "التالي: {time}",
+    "No chargers yet.": "لا توجد شواحن بعد.",
+    "Next reservations": "الحجوزات القادمة",
+    "No reservations coming up.": "لا توجد حجوزات قادمة.",
+
+    # Reading options
+    "Reading options": "خيارات القراءة",
+    "Text size": "حجم الخط",
+    "Large": "كبير",
+    "Larger": "أكبر",
+    "High contrast": "تباين عالٍ",
 }
 
 # Messages that contain changing values. (pattern, Arabic text with {0}, {1}...)

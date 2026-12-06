@@ -1,0 +1,56 @@
+{# The changing part of the live screen (admin.live). Also sent alone with ?part=board #}
+<div class="wall-stats">
+  {% for value, text, kind in [(counts.AVAILABLE, 'Available now', 'available'),
+                               (counts.OCCUPIED, 'Charging now', 'occupied'),
+                               (counts.RESERVED, 'Reserved', 'reserved'),
+                               (counts.OUT_OF_SERVICE + counts.UNKNOWN, 'Out of service / unknown', 'out_of_service'),
+                               (data.sessions, 'Sessions completed today', ''),
+                               (data.revenue, "Today's revenue", 'money')] %}
+    <div class="wall-stat {{ kind }}">
+      <strong>{{ value }}{% if kind == 'money' %} <small>{{ _('SAR') }}</small>{% endif %}</strong>
+      <span>{{ _(text) }}</span>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="wall-main">
+  <div class="wall-stations">
+    {% for station in stations %}
+      <section class="wall-station">
+        <h2>{{ icon('pin', 18) }} {{ station.name }}
+          {% if station.status.name != 'ACTIVE' %}<span class="badge {{ station.status.name | lower }}">{{ _(station.status.label) }}</span>{% endif %}</h2>
+        <div class="wall-chargers">
+          {% for c in station.chargers | sort(attribute='chargerId') %}
+            {% set info = tiles[c.chargerId] %}
+            <div class="tile {{ c.status.name | lower }}" data-tile="{{ c.chargerId }}" data-state="{{ c.status.name }}">
+              <div class="tile-top"><span class="ltr">{{ c.shortId }}</span><span>{{ c.connectorType.label }} {{ c.powerType.label }}</span></div>
+              <strong>{{ _(c.status.label) }}</strong>
+              {% if info.level is not none %}
+                <div class="tile-bar"><span style="width: {{ info.level }}%"></span></div>
+                <small>{{ icon('bolt', 13) }} <span class="ltr">{{ info.level }}%</span></small>
+              {% elif info.next %}
+                <small>{{ icon('clock', 13) }} {{ _('Next: {time}', time=info.next.startTime | hm) }}</small>
+              {% endif %}
+            </div>
+          {% else %}
+            <p class="muted">{{ _('No chargers yet.') }}</p>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+  </div>
+
+  <aside class="wall-side">
+    <h2>{{ icon('calendar', 18) }} {{ _('Next reservations') }}</h2>
+    <ol class="wall-next">
+      {% for r in upcoming %}
+        <li>
+          <strong class="ltr">{{ r.startTime | hm }}</strong>
+          <span class="grow">{{ r.charger.station.name }}<small class="muted">{{ _('Charger') }} <span class="ltr">{{ r.charger.shortId }}</span> · {{ r.driver.name.split(' ')[0] }}</small></span>
+        </li>
+      {% else %}
+        <li class="muted">{{ _('No reservations coming up.') }}</li>
+      {% endfor %}
+    </ol>
+  </aside>
+</div>

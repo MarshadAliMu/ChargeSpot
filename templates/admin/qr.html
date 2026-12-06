@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head %}
+{% block title %}{{ _('QR codes') }}{% endblock %}
+{# The QR pictures are drawn by a small library (qrcode-generator) from the internet #}
+{% block head %}<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>{% endblock %}
+{% block content %}
+{% call page_head(_('QR Codes for Check-in'), station.name, url_for('admin.station', station_id=station.stationId)) %}
+  <button type="button" class="btn small" data-print>{{ icon('printer', 16) }} {{ _('Print') }}</button>
+{% endcall %}
+
+<div class="no-print">
+  <p class="muted qr-help">{{ _('Print these codes and stick each one on its charger. The driver scans the code with the phone camera to open the reservation and start charging.') }}</p>
+  {% if request.host.startswith('127.0.0.1') or request.host.startswith('localhost') %}
+    <p class="warn-note qr-help">{{ icon('alert', 16) }} {{ _('These links work only on this computer. To scan them with a phone, start the app for the Wi-Fi network as shown in README.md and open this page again.') }}</p>
+  {% endif %}
+</div>
+
+<div class="qr-grid">
+  {% for charger, link in codes %}
+    <section class="card qr-card">
+      <div class="qr-box" data-qr="{{ link }}"><span class="muted">{{ _('The QR code needs an internet connection.') }}</span></div>
+      <strong>{{ station.name }}</strong>
+      <span dir="ltr">{{ charger.connectorType.label }} · {{ charger.powerType.label }} · {{ charger.shortId }}</span>
+      <span class="qr-scan">{{ icon('qr', 15) }} {{ _('Scan to check in') }}</span>
+      <a class="qr-link no-print" dir="ltr" href="{{ link }}">{{ link }}</a>
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

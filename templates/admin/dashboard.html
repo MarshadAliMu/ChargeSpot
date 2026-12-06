@@ -6,7 +6,10 @@
     <h1>{{ _('Welcome, {name}', name=g.user.name) }}</h1>
     <p>{{ _('Platform health at a glance.') }}</p>
   </div>
-  <span class="live">{{ _('Live') }}</span>
+  <div class="btn-row">
+    <span class="live">{{ _('Live') }}</span>
+    <a class="btn small" href="{{ url_for('admin.live') }}">{{ icon('tv', 16) }} {{ _('Live screen') }}</a>
+  </div>
 </header>
 
 {# The four figures are refreshed by static/app.js without reloading the page #}

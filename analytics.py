@@ -227,6 +227,33 @@ def busy_hours(days):
     return grid
 
 
+# ---------- Best time to charge (booking page) ----------
+def quiet_times(charger, day, minutes, vehicle, exclude=None):
+    """Up to 3 free start times on that day, at the hours this station is usually least busy.
+
+    "Usually" = reservations that started on the same weekday in the last 8 weeks.
+    """
+    since = datetime.now() - timedelta(weeks=8)
+    busy = [0] * 24
+    nearby = Reservation.query.join(Charger).filter(Charger.stationId == charger.stationId,
+                                                    Reservation.startTime >= since)
+    for reservation in nearby:
+        if reservation.startTime.weekday() == day.weekday():
+            busy[reservation.startTime.hour] += 1
+
+    choices = []
+    duration = timedelta(minutes=minutes)
+    for hour in range(6, 24):  # from 6 in the morning to midnight
+        start = datetime.combine(day, time(hour))
+        if start <= datetime.now():
+            continue
+        if charger.unavailableReason(start, start + duration, vehicle, exclude) is None:
+            choices.append((busy[hour], hour, start))
+    choices.sort()                                  # least busy first, then the earliest
+    best = sorted(choices[:3], key=lambda item: item[1])  # show them in time order
+    return [{"start": start, "busy": count} for count, hour, start in best]
+
+
 # ---------- Driver statistics (history page) ----------
 def driver_impact(sessions):
     """Totals of one driver's finished sessions, and the energy of the last 6 months."""

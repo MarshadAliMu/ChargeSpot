@@ -28,13 +28,17 @@ class DriverDataTests(BaseTest):
         self.assertIn("already registered", page)
 
     def test_13_payment_method(self):
-        """TC-13 | UC-04 | Add and delete a card; only a token and 4 digits are stored."""
+        """TC-13 | UC-04 | Add and delete a card; only a token and 4 digits are stored;
+        the last card cannot be deleted."""
         client = self.driver()
         self.post(client, "/driver/payments", {"type": "Visa", "number": "1" * 12 + "2222"})
         method = PaymentMethod.query.filter_by(lastFour="2222").one()
         self.assertNotIn("1" * 12, method.gatewayToken)
         page = self.post(client, f"/driver/payments/{method.paymentMethodId}/delete")
         self.assertIn("was deleted", page)
+        last = PaymentMethod.query.filter_by(lastFour="4242").one()
+        page = self.post(client, f"/driver/payments/{last.paymentMethodId}/delete")
+        self.assertIn("only payment method", page)
 
     def test_14_payment_invalid(self):
         """TC-14 | UC-04 | A short card number is rejected."""

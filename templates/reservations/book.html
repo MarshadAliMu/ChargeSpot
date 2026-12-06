@@ -48,11 +48,50 @@
   </section>
 {% endif %}
 
+{% if quiet and not (suggestions or others) %}
+  {# The quietest free hours of the chosen day at this station (analytics.quiet_times) #}
+  <section class="card quiet">
+    <div class="card-head"><h2>{{ icon('leaf', 18) }} {{ _('Best times to charge') }}</h2></div>
+    <p class="muted">{{ _('Free times when this station is usually least busy (from the last 8 weeks).') }}</p>
+    <div class="btn-row mt">
+      {% for item in quiet %}
+        <a class="btn outline quiet-time" href="{{ link(charger.chargerId, item.start.strftime('%Y-%m-%dT%H:%M')) }}">
+          {{ icon('clock', 16) }} {{ item.start | dt_short }}
+          <small>{{ _('Usually quiet') if item.busy == 0 else _('Less busy') }}</small>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
 <form method="get" class="card form-stack">
   {% if reservation %}<input type="hidden" name="charger" value="{{ charger.chargerId }}">{% endif %}
   <label class="field"><span>{{ icon('calendar', 16) }} {{ _('Start date and time') }}</span>
     <input type="datetime-local" name="start" value="{{ start_text }}" required>
   </label>
+  {% if calculator %}
+  {# Charge calculator: works in the browser (static/app.js part 14), shown only when JavaScript runs #}
+  <div class="calc" data-calc hidden
+       data-battery="{{ calculator.battery }}" data-power="{{ calculator.power }}"
+       data-price="{{ calculator.price }}" data-service="{{ calculator.service }}"
+       data-durations="{{ durations | join(',') }}" data-currency="{{ _('SAR') }}"
+       data-need="{{ _('You need about {energy} kWh: about {time} of charging. Estimated cost: {cost}.') }}"
+       data-hours="{{ _('{h} h {m} min') }}" data-mins="{{ _('{n} min') }}"
+       data-full="{{ _('Your battery is already at this level.') }}"
+       data-long="{{ _('This is longer than the longest booking, so the longest time is chosen.') }}"
+       data-use="{{ _('Use {n} min') }}">
+    <p class="calc-title">{{ icon('battery', 18) }} {{ _('Charge calculator') }}
+      <span class="muted">{{ _('Battery {size} kWh', size='%g' | format(calculator.battery)) }}</span></p>
+    <label class="calc-row"><span>{{ _('Battery now') }}</span>
+      <input type="range" min="0" max="95" step="5" value="{{ calculator.start }}" data-calc-from>
+      <output class="ltr" data-calc-from-text>{{ calculator.start }}%</output></label>
+    <label class="calc-row"><span>{{ _('Charge up to') }}</span>
+      <input type="range" min="5" max="100" step="5" value="80" data-calc-to>
+      <output class="ltr" data-calc-to-text>80%</output></label>
+    <p class="calc-result" data-calc-result aria-live="polite"></p>
+    <button type="button" class="btn small" data-calc-use hidden>{{ icon('check', 16) }} <span></span></button>
+  </div>
+  {% endif %}
   <fieldset class="field">
     <legend>{{ icon('clock', 16) }} {{ _('Estimated duration') }}</legend>
     <div class="pills">

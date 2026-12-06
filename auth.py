@@ -82,6 +82,8 @@ def driver_required(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
         if g.user is None:
+            if request.method == "GET" and not request.path.endswith(".json"):
+                session["afterLogin"] = request.path  # for example a scanned QR code
             return redirect(url_for("auth.login"))
         if not isinstance(g.user, Driver):
             abort(403, "This page is for drivers only.")
@@ -148,8 +150,9 @@ def login():
             print(f"[Simulated e-mail] Verification code for {user.email}: {code}")
             return redirect(url_for("auth.verify"))
         else:
+            page = session.get("afterLogin")  # the driver page asked for before logging in
             start_session(user)
-            return redirect(url_for("driver.home"))
+            return redirect(page or url_for("driver.home"))
     return render_template("auth/login.html", email=email)
 
 

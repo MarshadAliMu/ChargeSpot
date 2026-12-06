@@ -1,0 +1,26 @@
+{# Live screen: made for a big screen or projector, so it has no side menu #}
+{% extends "shell.html" %}
+{% block title %}{{ _('Live screen') }}{% endblock %}
+{% block body %}
+<div class="wall">
+  <header class="wall-head">
+    <a class="brand" href="{{ url_for('admin.dashboard') }}">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="32" height="32"><span>ChargeSpot</span>
+    </a>
+    <span class="live">{{ _('Live') }}</span>
+    <div class="wall-tools">
+      <strong class="wall-clock" data-clock>{{ now | hm }}</strong>
+      <button type="button" class="tool-btn" data-fullscreen>{{ icon('expand', 18) }}<span>{{ _('Full screen') }}</span></button>
+      {% include "partials/tools.html" %}
+      <a class="tool-btn" href="{{ url_for('admin.dashboard') }}">{{ icon('x', 18) }}<span>{{ _('Close') }}</span></a>
+    </div>
+  </header>
+
+  {# static/app.js (part 16) replaces this board with a fresh one every 5 seconds #}
+  <div data-wall="{{ url_for('admin.live', part='board') }}">
+    {% include "admin/live_board.html" %}
+  </div>
+
+  <p class="wall-foot muted" data-updated-text data-label="{{ _('Last update:') }}">{{ _('Updates every 5 seconds.') }}</p>
+</div>
+{% endblock %}

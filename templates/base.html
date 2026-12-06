@@ -3,7 +3,9 @@
 {% block body %}
 {% set is_admin = g.user is not none and g.user.userType == 'SystemAdmin' %}
 {% set page = request.endpoint or '' %}
-<div class="app {{ 'app-admin' if is_admin else 'app-driver' }}">
+{# Drivers: static/app.js reads data-reminders to show phone reminders (when they are turned on) #}
+<div class="app {{ 'app-admin' if is_admin else 'app-driver' }}"
+     {%- if g.user and not is_admin %} data-reminders="{{ url_for('reservations.reminders') }}"{% endif %}>
 
   {% if is_admin %}
   <aside class="sidebar" aria-label="{{ _('Admin menu') }}">

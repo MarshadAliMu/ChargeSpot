@@ -31,6 +31,34 @@
   <div class="row muted mt"><span>{{ data[0].date | day }}</span><span>{{ data[-1].date | day }}</span></div>
 </section>
 
+{# Busy hours: one row per weekday, one cell per hour. Darker = more reservations. #}
+{% set count, best_day, best_hour = busiest %}
+<section class="card">
+  <div class="card-head"><h2>{{ icon('clock', 18) }} {{ _('Busy hours') }}</h2></div>
+  <p class="muted">{{ _('Reservations by day of the week and starting hour, in the same period. Darker means busier.') }}</p>
+  {% if count %}
+    <p class="busiest">{{ icon('activity', 16) }} {{ _('Busiest time: {day}, {start} to {end} ({n} reservations)',
+        day=_(dict(week)[best_day]), start='%02d:00' % best_hour, end='%02d:00' % ((best_hour + 1) % 24), n=count) }}</p>
+    <div class="table-wrap">
+      <table class="heat">
+        <thead><tr><th></th>{% for hour in range(24) %}<th class="ltr">{{ '%02d' % hour if hour % 3 == 0 }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for number, name in week %}
+          <tr><th>{{ _(name) }}</th>
+            {% for hour in range(24) %}{% set n = grid[number][hour] %}
+              <td style="--v: {{ n / count }}" title="{{ _('{day} at {hour}: {n} reservations', day=_(name), hour='%02d:00' % hour, n=n) }}"></td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="heat-scale muted"><span>{{ _('Less') }}</span>{% for v in (0, 0.25, 0.5, 0.75, 1) %}<i style="--v: {{ v }}"></i>{% endfor %}<span>{{ _('More') }}</span></div>
+  {% else %}
+    <p class="muted mt">{{ _('No reservations in this period yet.') }}</p>
+  {% endif %}
+</section>
+
 <details class="card">
   <summary><strong>{{ _('Show the numbers as a table') }}</strong></summary>
   <div class="mt">{{ table(headers, rows) }}</div>

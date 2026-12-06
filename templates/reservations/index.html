@@ -1,10 +1,12 @@
 {% extends "base.html" %}
-{% from "macros.html" import reservation_card, page_head, empty %}
+{% from "macros.html" import reservation_card, page_head, empty, reminders_box %}
 {% block title %}{{ _('My Reservations') }}{% endblock %}
 {% block content %}
 {% call page_head(_('My Reservations'), _('Upcoming bookings first.')) %}
   <a class="btn small" href="{{ url_for('driver.stations') }}">{{ icon('plus', 16) }} {{ _('New') }}</a>
 {% endcall %}
+
+{% if active %}{{ reminders_box() }}{% endif %}
 
 {% for item in active %}
   {{ reservation_card(item) }}

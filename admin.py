@@ -10,6 +10,7 @@ import analytics
 import scheduler
 import settings
 from auth import admin_required, validate_registration
+from reservations import charging_numbers
 from models import (db, AuditLog, BackupRecord, BackupType, Charger, ChargerIssue, ChargerStatus,
                     ChargingStation, ConnectorType, DomainError, Driver, IssueStatus,
                     PowerType, Report, ReportFormat, ReportType, Reservation,
@@ -19,9 +20,9 @@ bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 # Side menu: page -> (title, required permission, icon, other pages that belong to it)
 SECTIONS = {
-    "dashboard": ("Dashboard", "view_dashboard", "grid", ("admin.detail",)),
+    "dashboard": ("Dashboard", "view_dashboard", "grid", ("admin.detail", "admin.live")),
     "stations": ("Stations and Chargers", "manage_stations", "plug",
-                 ("admin.station", "admin.station_form", "admin.charger")),
+                 ("admin.station", "admin.station_form", "admin.charger", "admin.station_qr")),
     "issues": ("Out of Service", "manage_chargers", "alert", ()),
     "reservations": ("Reservations", "manage_chargers", "calendar", ()),
     "iot": ("IoT Simulator", "manage_chargers", "radio", ()),
@@ -145,6 +146,37 @@ def stats():
     return jsonify(summary())
 
 
+@bp.route("/live")
+@admin_required("view_dashboard")
+def live():
+    """Live screen for a big screen or projector: every charger and the next reservations.
+
+    static/app.js (part 16) asks for ?part=board every 5 seconds and swaps the board in.
+    """
+    now = datetime.now()
+    tiles = {}
+    for charger in Charger.query.all():
+        mine = [r for r in charger.reservations
+                if r.status == ReservationStatus.CONFIRMED and r.checkInDeadline >= now]
+        charging = next((r for r in charger.reservations
+                         if r.status == ReservationStatus.CHECKED_IN), None)
+        numbers = charging_numbers(charging) if charging else None
+        tiles[charger.chargerId] = {
+            "level": numbers["level"] if numbers else None,
+            "next": min(mine, key=lambda r: r.startTime) if mine else None}
+    counts = {status.name: Charger.query.filter_by(status=status).count()
+              for status in ChargerStatus}
+    upcoming = (Reservation.query.filter(Reservation.status == ReservationStatus.CONFIRMED,
+                                         Reservation.startTime >= now - timedelta(minutes=15))
+                .order_by(Reservation.startTime).limit(6).all())
+    board = {"stations": ChargingStation.query.order_by(ChargingStation.name).all(),
+             "tiles": tiles, "counts": counts, "upcoming": upcoming, "data": summary(),
+             "now": now}
+    if request.args.get("part") == "board":
+        return render_template("admin/live_board.html", **board)
+    return render_template("admin/live.html", **board)
+
+
 @bp.route("/refresh", methods=["POST"])
 @admin_required("view_dashboard")
 def refresh_interval():
@@ -229,8 +261,13 @@ def trends():
         total = day["kept"] + day["driver"] + day["noshow"] + day["admin"]
         top = max(top, total)
     headers, rows = analytics.trend_table(list(reversed(data)))  # newest first
+
+    # Busy hours: the darkest cell of the heatmap is the busiest hour of the week
+    grid = analytics.busy_hours(days)
+    busiest = max((grid[day][hour], day, hour) for day in range(7) for hour in range(24))
     return render_template("admin/trends.html", data=data, days=days, top=top,
-                           series=analytics.TREND_SERIES, headers=headers, rows=rows)
+                           series=analytics.TREND_SERIES, headers=headers, rows=rows,
+                           grid=grid, busiest=busiest, week=analytics.WEEK)
 
 
 # ---------- UC-14 stations ----------
@@ -285,6 +322,16 @@ def station(station_id):
                .order_by(AuditLog.timestamp.desc()).all())
     return render_template("admin/station.html", station=item, history=history,
                            connectors=ConnectorType, powers=PowerType, errors={}, form={})
+
+
+@bp.route("/stations/<station_id>/qr")
+@admin_required("manage_stations")
+def station_qr(station_id):
+    """QR codes to print and stick on the chargers. Scanning one opens the driver's reservation."""
+    item = get_or_404(ChargingStation, station_id)
+    codes = [(charger, url_for("reservations.at_charger", charger_id=charger.chargerId,
+                               _external=True)) for charger in item.chargers]
+    return render_template("admin/qr.html", station=item, codes=codes)
 
 
 @bp.route("/stations/<station_id>/delete", methods=["POST"])

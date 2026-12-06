@@ -111,6 +111,14 @@ def create_app(config=None):
         if request.blueprint in ("driver", "reservations", "admin"):
             scheduler.run_jobs()
 
+    @app.after_request
+    def security_headers(response):
+        # Other websites cannot show our pages inside a frame (protects against click tricks)
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        return response
+
     @app.route("/")
     def index():
         return redirect(url_for(auth.home_endpoint()))
@@ -152,4 +160,5 @@ def create_app(config=None):
 if __name__ == "__main__":
     application = create_app()
     scheduler.start(application)
-    application.run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)))
+    # HOST=0.0.0.0 lets a phone on the same Wi-Fi open the site (see README.md)
+    application.run(host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 5000)))

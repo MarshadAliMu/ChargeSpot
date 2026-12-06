@@ -148,9 +148,9 @@ def payments(method_id=None):
 @driver_required
 def delete_payment(method_id):
     method = own_method(method_id)
-    needed = any(r.status in ACTIVE_STATUSES for r in g.user.reservations)
-    if needed and len(g.user.activeMethods) == 1:
-        flash("You cannot delete your only payment method while you have an active reservation.",
+    # The report (D3.1): the driver must always keep at least one payment method.
+    if len(g.user.activeMethods) == 1:
+        flash("You cannot delete your only payment method. Add another card first, or edit this one.",
               "error")
     else:
         method.manage(remove=True)

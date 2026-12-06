@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import badge %}
+{% from "macros.html" import badge, reminders_box %}
 {% block title %}{{ _('Reservation') }}{% endblock %}
 {# Without JavaScript the charging page still refreshes every 3 seconds #}
 {% block head %}{% if progress %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}{% endblock %}
@@ -26,12 +26,14 @@
         {{ csrf_field() }}
         <button class="btn block big">{{ icon('bolt', 20) }} {{ _('Check In and Start Charging') }}</button>
       </form>
+      <p class="muted mt">{{ icon('qr', 15) }} {{ _('At the charger? Scan the QR code on it to open this page.') }}</p>
     {% elif 0 < to_start < 86400 %}
       <div class="countdown">{{ icon('clock', 28) }}
         <div><span class="muted">{{ _('Check-in opens in') }}</span><strong class="clock" data-countdown="{{ to_start | int }}">{{ to_start | clock }}</strong></div>
       </div>
     {% endif %}
     <p class="muted mt">{{ _('Check in between {start} and {end}, or the reservation is canceled automatically.', start=item.startTime | hm, end=item.checkInDeadline | hm) }}</p>
+    {{ reminders_box() }}
     {% if item.canChange %}
       <div class="btn-row mt">
         <a class="btn outline" href="{{ url_for('reservations.modify', reservation_id=item.reservationId) }}">{{ icon('edit', 18) }} {{ _('Modify Time') }}</a>

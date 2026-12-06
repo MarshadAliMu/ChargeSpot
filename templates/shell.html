@@ -6,12 +6,19 @@
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}{% endblock %} · ChargeSpot</title>
   <script>
-    // Choose light or dark before the page is drawn, so the colours do not flash
+    // Choose light or dark (and the reading options) before the page is drawn,
+    // so the colours and the text size do not jump
     (function () {
-      var theme = null;
-      try { theme = localStorage.getItem("cs-theme"); } catch (error) {}
+      var root = document.documentElement, theme = null, size = null, contrast = null;
+      try {
+        theme = localStorage.getItem("cs-theme");
+        size = localStorage.getItem("cs-text");
+        contrast = localStorage.getItem("cs-contrast");
+      } catch (error) {}
       if (!theme) theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      document.documentElement.setAttribute("data-theme", theme);
+      root.setAttribute("data-theme", theme);
+      if (size) root.setAttribute("data-text", size);
+      if (contrast) root.setAttribute("data-contrast", contrast);
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -1,7 +1,8 @@
-/* ChargeSpot service worker: lets the phone install the site like an app.
+/* ChargeSpot service worker: lets the phone install the site like an app,
+   and opens the right page when a reminder notification is tapped.
    Pages always come from the server (fresh data). Only when there is no internet,
    a small "You are offline" page is shown instead of the browser's error page. */
-var CACHE = "chargespot-v1";
+var CACHE = "chargespot-v2";
 var SAVED = ["/offline", "/static/style.css", "/static/logo.svg", "/static/icon-192.png"];
 
 // 1. When the app is installed: keep a copy of the offline page and its design
@@ -30,5 +31,18 @@ self.addEventListener("fetch", function (event) {
       return caches.match("/offline");
     }
     return caches.match(request).then(function (saved) { return saved || Response.error(); });
+  }));
+});
+
+// 4. A reminder notification was tapped: open its reservation page
+self.addEventListener("notificationclick", function (event) {
+  event.notification.close();
+  var url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then(function (windows) {
+    if (windows.length) {
+      return windows[0].focus().then(function (page) { return page.navigate(url); })
+        .catch(function () { return self.clients.openWindow(url); });
+    }
+    return self.clients.openWindow(url);
   }));
 });

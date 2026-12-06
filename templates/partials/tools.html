@@ -1,4 +1,4 @@
-{# Language and light/dark buttons, shown at the top of every page #}
+{# Language, reading options and light/dark buttons, shown at the top of every page #}
 {% set other = 'en' if lang == 'ar' else 'ar' %}
 {# Shown by static/app.js only when the browser can install the site as an app #}
 <button type="button" class="tool-btn" data-install hidden title="{{ _('Install app') }}">
@@ -8,6 +8,22 @@
    title="{{ 'English' if other == 'en' else 'العربية' }}">
   {{ icon('globe', 18) }}<span>{{ 'English' if other == 'en' else 'العربية' }}</span>
 </a>
+{# Reading options: bigger text and high contrast (static/app.js part 17, remembered in the browser) #}
+<details class="a11y" data-a11y>
+  <summary class="tool-btn icon-only" title="{{ _('Reading options') }}" aria-label="{{ _('Reading options') }}">{{ icon('eye', 18) }}</summary>
+  <div class="a11y-panel">
+    <p class="a11y-title">{{ _('Reading options') }}</p>
+    <div class="a11y-row"><span>{{ _('Text size') }}</span>
+      <div class="size-btns" role="group" aria-label="{{ _('Text size') }}">
+        {% for value, text, label in [('', 'A', 'Normal'), ('large', 'A+', 'Large'), ('larger', 'A++', 'Larger')] %}
+          <button type="button" data-text-size="{{ value }}" aria-label="{{ _(label) }}" aria-pressed="false" class="ltr">{{ text }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <label class="a11y-row"><span>{{ _('High contrast') }}</span>
+      <input type="checkbox" role="switch" data-contrast-toggle></label>
+  </div>
+</details>
 <button type="button" class="tool-btn icon-only theme-toggle" data-theme-toggle
         title="{{ _('Light or dark mode') }}" aria-label="{{ _('Light or dark mode') }}">
   {{ icon('moon', 18, 'i-moon') }}{{ icon('sun', 18, 'i-sun') }}
